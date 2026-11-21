@@ -492,6 +492,12 @@
             "gid": 5520
         },
         {
+            "path": "/data/service/el2/<userId>/collaboration_service",
+            "mode": "0711",
+            "uid": 5521,
+            "gid": 5521
+        },
+        {
             "path": "/data/service/el2/<userId>/fusion_awareness",
             "mode": "0711",
             "uid": 7634,
