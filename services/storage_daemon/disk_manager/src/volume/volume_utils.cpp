@@ -15,6 +15,7 @@
 
 #include <climits>
 #include <cstdio>
+#include <cerrno>
 #include <libgen.h>
 
 #include "disk_manager/volume/volume_utils.h"
@@ -35,6 +36,8 @@ namespace OHOS {
 namespace StorageDaemon {
 
 constexpr const char *MOUNT_PATH_PREFIX = "/mnt/data/";
+constexpr int32_t WAIT_DEVICE_NODE_MAX_RETRY = 10;
+constexpr int32_t WAIT_DEVICE_NODE_INTERVAL_US = 100 * 1000;
 
 static bool IsValidMountPath(const std::string& mountPath)
 {
@@ -64,6 +67,27 @@ static bool IsValidMountPath(const std::string& mountPath)
     return true;
 }
 
+static void WaitForDeviceNode(const std::string& devPath)
+{
+    struct stat st;
+    for (int32_t i = 0; i < WAIT_DEVICE_NODE_MAX_RETRY; i++) {
+        if (stat(devPath.c_str(), &st) == 0) {
+            if (i > 0) {
+                LOGI("WaitForDeviceNode devPath ready after %{public}d retry", i);
+            }
+            return;
+        }
+        if (errno != ENOENT) {
+            LOGE("WaitForDeviceNode stat failed, errno=%{public}d", errno);
+            return;
+        }
+        if (i < WAIT_DEVICE_NODE_MAX_RETRY - 1) {
+            usleep(WAIT_DEVICE_NODE_INTERVAL_US);
+        }
+    }
+    LOGE("WaitForDeviceNode devPath not exist after %{public}d retry", WAIT_DEVICE_NODE_MAX_RETRY);
+}
+
 int32_t VolumeUtils::ReadMetadata(const std::string& devPath,
                                   std::string& uuid,
                                   std::string& type,
@@ -74,6 +98,9 @@ int32_t VolumeUtils::ReadMetadata(const std::string& devPath,
     if (devPath.empty() || devPath.length() >= PATH_MAX) {
         LOGE("VolumeUtils::ReadMetadata invalid devPath");
         return E_PARAMS_INVALID;
+    }
+    if (devPath.find("/dev/block/dm-") == 0) {
+        WaitForDeviceNode(devPath);
     }
     char realPath[PATH_MAX] = {0};
     if (realpath(devPath.c_str(), realPath) == nullptr) {

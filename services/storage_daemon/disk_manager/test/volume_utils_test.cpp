@@ -13,11 +13,13 @@
  * limitations under the License.
  */
 
+#include <chrono>
 #include <climits>
 #include <fcntl.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <sys/stat.h>
+#include <thread>
 #include <unistd.h>
 
 #include "disk_manager/volume/volume_utils.h"
@@ -361,6 +363,68 @@ HWTEST_F(ExtVolumeUtilsTest, ReadMetadata_NtfsFallback_EmptyAfterColon, TestSize
     int32_t ret = VolumeUtils::ReadMetadata(testDevPath_, uuid, type, label);
     EXPECT_EQ(ret, E_OK);
     EXPECT_EQ(label, "");
+}
+
+HWTEST_F(ExtVolumeUtilsTest, ReadMetadata_DmDevPath_NodeExists, TestSize.Level1)
+{
+    std::string dmExistPath = "/dev/block/dm-exist_" + std::to_string(getpid());
+    int fd = creat(dmExistPath.c_str(), 0600);
+    ASSERT_GE(fd, 0);
+    close(fd);
+
+    std::string uuid, type, label;
+    EXPECT_CALL(*diskUtilMoc_, GetBlkidData(_, _))
+        .WillOnce(Return(""));
+    int32_t ret = VolumeUtils::ReadMetadata(dmExistPath, uuid, type, label);
+    EXPECT_EQ(ret, E_READMETADATA);
+
+    unlink(dmExistPath.c_str());
+}
+
+HWTEST_F(ExtVolumeUtilsTest, ReadMetadata_DmDevPath_NodeAppearAfterRetry, TestSize.Level1)
+{
+    std::string dmRetryPath = "/dev/block/dm-retry_" + std::to_string(getpid());
+    unlink(dmRetryPath.c_str());
+
+    std::thread creator([dmRetryPath]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        int fd = creat(dmRetryPath.c_str(), 0600);
+        if (fd >= 0) {
+            close(fd);
+        }
+    });
+
+    std::string uuid, type, label;
+    EXPECT_CALL(*diskUtilMoc_, GetBlkidData(_, _))
+        .WillOnce(Return(""));
+    int32_t ret = VolumeUtils::ReadMetadata(dmRetryPath, uuid, type, label);
+    EXPECT_EQ(ret, E_READMETADATA);
+
+    creator.join();
+    unlink(dmRetryPath.c_str());
+}
+
+HWTEST_F(ExtVolumeUtilsTest, ReadMetadata_DmDevPath_StatNonEnoentErr, TestSize.Level1)
+{
+    std::string dmBlockerPath = "/dev/block/dm-blocker_" + std::to_string(getpid());
+    int fd = creat(dmBlockerPath.c_str(), 0600);
+    ASSERT_GE(fd, 0);
+    close(fd);
+
+    std::string devPath = dmBlockerPath + "/sub";
+    std::string uuid, type, label;
+    int32_t ret = VolumeUtils::ReadMetadata(devPath, uuid, type, label);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+
+    unlink(dmBlockerPath.c_str());
+}
+
+HWTEST_F(ExtVolumeUtilsTest, ReadMetadata_DmDevPath_NodeNotExistAfterRetry, TestSize.Level1)
+{
+    std::string dmNonExistPath = "/dev/block/dm-nonexist_" + std::to_string(getpid());
+    std::string uuid, type, label;
+    int32_t ret = VolumeUtils::ReadMetadata(dmNonExistPath, uuid, type, label);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
 }
 } // namespace StorageDaemon
 } // namespace OHOS
