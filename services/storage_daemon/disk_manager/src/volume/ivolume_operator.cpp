@@ -227,9 +227,10 @@ static int32_t IsUsbInUse(int fd)
         return E_IOCTL_FAILED;
     }
     if (inUse) {
-        LOGI("IsUsbInUse: inUse=%{public}d", inUse);
+        LOGW("IsUsbInUse: inUse=%{public}d", inUse);
         return E_USB_IN_USE;
     }
+    LOGW("IsUsbInUse: inUse=%{public}d", inUse);
     return E_OK;
 }
 

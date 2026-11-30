@@ -824,7 +824,7 @@ int GetDvdTotalCapacity(int fd, int64_t &dvdTotalCapacity)
         dvdTotalCapacity = static_cast<int64_t>(phys_end - phys_start + 1) * ODD_LOGICAL_SECTOR_SIZE;
     } else {
         dvdTotalCapacity = 0;
-        LOGI("phys_end is less than phys_start, error data");
+        LOGE("phys_end is less than phys_start, error data");
     }
 
     LOGI("dvd dvdTotalCapacity: %{public}" PRIu64, dvdTotalCapacity);
@@ -939,7 +939,7 @@ static int GetDiscInfoNextTracks(int fd, uint8_t *nextTracks, size_t maxCount, s
     ScsiCmdInfo cmdInfo = { cmd_buf, GET_CD_USED_CAPACITY_CMD_LEN, data_buf, DISC_INFO_DATA_LEN };
     int ret = SendScsiCmd(fd, cmdInfo, senseBuf, sizeof(senseBuf));
     if (ret != 0) {
-        LOGI("GetDiscInfoNextTracks: read disc info failed, ret=%{public}d senseKey=0x%{public}02X asc=0x%{public}02X",
+        LOGE("GetDiscInfoNextTracks: read disc info failed, ret=%{public}d senseKey=0x%{public}02X asc=0x%{public}02X",
              ret, senseBuf[SCSI_SENSE_KEY_OFFSET] & 0x0F, senseBuf[SCSI_ASC_OFFSET]);
         return E_ERR;
     }
@@ -1023,7 +1023,7 @@ static int ProbeBdTrackInfo(int fd, uint8_t addrType, uint32_t addr, bool rcVali
     ScsiCmdInfo cmdInfo = { cmd_buf, GET_CD_USED_CAPACITY_CMD_LEN, data_buf, GET_CAPACITY_DATA_BUF_LEN };
     int ret = SendScsiCmd(fd, cmdInfo, senseBuf, sizeof(senseBuf));
     if (ret != 0) {
-        LOGI("GetBdTrackCapacity: read track info failed, addrType=%{public}u addr=%{public}u ret=%{public}d "
+        LOGE("GetBdTrackCapacity: read track info failed, addrType=%{public}u addr=%{public}u ret=%{public}d "
              "senseKey=0x%{public}02X asc=0x%{public}02X ascq=0x%{public}02X", addrType, addr, ret,
              senseBuf[SCSI_SENSE_KEY_OFFSET] & 0x0F, senseBuf[SCSI_ASC_OFFSET], senseBuf[SCSI_ASCQ_OFFSET]);
         return 0;

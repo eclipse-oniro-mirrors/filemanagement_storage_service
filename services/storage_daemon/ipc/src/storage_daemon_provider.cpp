@@ -558,6 +558,7 @@ int32_t StorageDaemonProvider::Shutdown()
 
 int32_t StorageDaemonProvider::QueryUsbIsInUse(const std::string &diskPath, bool &isInUse)
 {
+#ifdef DISK_MANAGER
     LOGI("[L1:StorageDaemonProvider] QueryUsbIsInUse: >>> ENTER <<< diskPath=%{public}s", diskPath.c_str());
     auto appUid = IPCSkeleton::GetCallingAppUid();
     if (appUid != DISK_MANAGER_UID && appUid != STORAGE_MANAGER_UID) {
@@ -568,14 +569,14 @@ int32_t StorageDaemonProvider::QueryUsbIsInUse(const std::string &diskPath, bool
         LOGE("[L1:StorageDaemonProvider] QueryUsbIsInUse: <<< EXIT FAILED <<< diskPath is invalid");
         return E_PARAMS_INVALID;
     }
-#ifdef DISK_MANAGER
     isInUse = true;
     int32_t ret = DiskManagerLibLoader::GetInstance().QueryUsbIsInUse(diskPath, isInUse);
     if (ret == E_OK) {
         LOGI("[L1:StorageDaemonProvider] QueryUsbIsInUse: <<< EXIT SUCCESS <<< diskPath=%{public}s, isInUse=%{public}d",
             diskPath.c_str(), isInUse);
     } else {
-        LOGE("[L1:StorageDaemonProvider] QueryUsbIsInUse: <<< EXIT FAILED <<< ret=%{public}d", ret);
+        LOGE("[L1:StorageDaemonProvider] QueryUsbIsInUse: <<< EXIT FAILED <<< diskPath=%{public}s, ret=%{public}d",
+            GetAnonyString(diskPath).c_str(), ret);
     }
     return ret;
 #else
@@ -2597,7 +2598,8 @@ int32_t StorageDaemonProvider::Mount(const std::string &devPath,
     if (ret != E_OK) {
         LOGE("[L1:StorageDaemonProvider] Mount: <<< EXIT FAILED <<< ret=%{public}d", ret);
     } else {
-        LOGI("[L1:StorageDaemonProvider] Mount: <<< EXIT SUCCESS <<<");
+        LOGW("[L1:StorageDaemonProvider] Mount: <<< EXIT SUCCESS <<< devPath=%{public}s, "
+             "mountPath=%{public}s", GetAnonyString(devPath).c_str(), GetAnonyString(mountPath).c_str());
     }
     return ReturnWithOpDiag(ret);
 #else
@@ -2633,7 +2635,8 @@ int32_t StorageDaemonProvider::Unmount(const std::string &mountPath,
     if (ret != E_OK) {
         LOGE("[L1:StorageDaemonProvider] Unmount: <<< EXIT FAILED <<< ret=%{public}d", ret);
     } else {
-        LOGI("[L1:StorageDaemonProvider] Unmount: <<< EXIT SUCCESS <<<");
+        LOGW("[L1:StorageDaemonProvider] Unmount: <<< EXIT SUCCESS <<< mountPath=%{public}s",
+             GetAnonyString(mountPath).c_str());
     }
     return ReturnWithOpDiag(ret);
 #else
@@ -2643,8 +2646,8 @@ int32_t StorageDaemonProvider::Unmount(const std::string &mountPath,
 
 int32_t StorageDaemonProvider::QueryCDStatus(const std::string &devPath, int32_t &status)
 {
-    LOGI("[L1:StorageDaemonProvider] QueryCDStatus: >>> ENTER <<< devPath=%{public}s", devPath.c_str());
 #ifdef DISK_MANAGER
+    LOGI("[L1:StorageDaemonProvider] QueryCDStatus: >>> ENTER <<< devPath=%{public}s", devPath.c_str());
     auto appUid = IPCSkeleton::GetCallingAppUid();
     if (appUid != DISK_MANAGER_UID) {
         LOGE("[L1:StorageDaemonProvider] QueryCDStatus: <<< EXIT FAILED <<< uid=%{public}d is invalid", appUid);
@@ -2896,7 +2899,8 @@ int32_t StorageDaemonProvider::MountFuseDevice(const std::string &mountPath,
         return ret;
     }
 
-    LOGI("[L1:StorageDaemonProvider] MountFuseDevice: <<< EXIT SUCCESS <<< fuseFd=%{public}d", fuseFd);
+    LOGW("[L1:StorageDaemonProvider] MountFuseDevice: <<< EXIT SUCCESS <<< mountPath=%{public}s, "
+         "fuseFd=%{public}d", GetAnonyString(mountPath).c_str(), fuseFd);
     return E_OK;
 #else
     return E_NOT_SUPPORT;
@@ -3437,8 +3441,8 @@ int32_t StorageDaemonProvider::ExecuteCommand(const std::vector<std::string> &cm
         execRet = ret;
     } else {
         execRet = E_OK;
+        LOGI("[L1:StorageDaemonProvider] ExecuteCommand: <<< EXIT SUCCESS <<< output lines=%{public}zu", output.size());
     }
-    LOGI("[L1:StorageDaemonProvider] ExecuteCommand: <<< EXIT SUCCESS <<< output lines=%{public}zu", output.size());
     return E_OK;
 }
 

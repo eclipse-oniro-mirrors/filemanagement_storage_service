@@ -415,7 +415,8 @@ void StorageRadar::ReportCaseFoldResult(const std::string &funcName, int ret, co
 bool StorageRadar::RecordFunctionResult(const RadarParameter &parRes, const std::string &eventName)
 {
     int32_t res = E_OK;
-    const char* DISK_VOLUME_INFO_STR = "{\"diskId\":\"ab12\", \"volumeId\":\"34cd\", \"fsType\":\"ntfs\"}";
+    const char* DISK_VOLUME_INFO_STR = "NA";
+    const StageRes stageRes = (parRes.errorCode == E_OK) ? StageRes::STAGE_SUCC : StageRes::STAGE_FAIL;
     HiSysEventParam params[PARAMS_LEN] = {
         {.name = "ORG_PKG", .t = HISYSEVENT_STRING, .v = { .s = (char *)parRes.orgPkg.c_str() }, .arraySize = 0, },
         {.name = "USER_ID", .t = HISYSEVENT_INT32, .v = { .i32 = parRes.userId }, .arraySize = 0, },
@@ -433,9 +434,9 @@ bool StorageRadar::RecordFunctionResult(const RadarParameter &parRes, const std:
         {.name = "ERROR_CODE", .t = HISYSEVENT_INT32, .v = { .i32 = parRes.errorCode }, .arraySize = 0 },
         {.name = "DISK_VOLUME_INFO", .t = HISYSEVENT_STRING, .v = { .s = (char *)DISK_VOLUME_INFO_STR },
             .arraySize = 0, },
-        {.name = "STAGE_RES", .t = HISYSEVENT_INT32, .v = { .i32 = static_cast<int32_t>(StageRes::STAGE_FAIL) },
+        {.name = "STAGE_RES", .t = HISYSEVENT_INT32, .v = { .i32 = static_cast<int32_t>(stageRes) },
             .arraySize = 0, },
-        {.name = "BIZ_STATE", .t = HISYSEVENT_INT32, .v = { .i32 = static_cast<int32_t>(BizState::BIZ_STATE_START) },
+        {.name = "BIZ_STATE", .t = HISYSEVENT_INT32, .v = { .i32 = static_cast<int32_t>(BizState::BIZ_STATE_END) },
             .arraySize = 0, },
     };
     res = OH_HiSysEvent_Write(STORAGESERVICE_DOMAIN, eventName.c_str(), HISYSEVENT_FAULT, params, PARAMS_LEN);
