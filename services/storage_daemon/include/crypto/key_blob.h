@@ -121,6 +121,19 @@ public:
     {
         return size == 0 || data.get() == nullptr;
     }
+    bool IsAllZero() const
+    {
+        if (IsEmpty()) {
+            return true;
+        }
+        const uint8_t *p = data.get();
+        for (uint32_t i = 0; i < size; i++) {
+            if (p[i] != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
     std::string ToString() const
     {
         std::string hex;
