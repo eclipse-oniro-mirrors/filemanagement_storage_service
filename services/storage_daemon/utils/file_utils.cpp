@@ -23,9 +23,11 @@
 #include <fcntl.h>
 #include <fstream>
 #include <filesystem>
+#include <linux/stat.h>
 #include <regex>
 #include <string_view>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include "file_ex.h"
@@ -1136,6 +1138,16 @@ bool IsPathMounted(std::string &path)
     }
     if (path.back() == '/') {
         path.pop_back();
+    }
+    struct statx stx;
+    if (memset_s(&stx, sizeof(stx), 0, sizeof(stx)) == EOK &&
+        syscall(SYS_statx, AT_FDCWD, path.c_str(), 0, STATX_BASIC_STATS, &stx) == 0 &&
+        (stx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) != 0) {
+        if ((stx.stx_attributes & STATX_ATTR_MOUNT_ROOT) != 0) {
+            LOGD("[L8:FileUtils] IsPathMounted: <<< EXIT SUCCESS <<< path is mounted");
+            return true;
+        }
+        return false;
     }
     std::ifstream inputStream(MOUNT_POINT_INFO, std::ios::in);
     if (!inputStream.is_open()) {
