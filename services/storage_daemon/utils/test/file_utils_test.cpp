@@ -1725,6 +1725,8 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_002, TestSize.Level1)
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_002 start";
 
     std::string path = "/data/storage_daemon_ismount_not_exist_dir";
+    struct stat st;
+    ASSERT_NE(stat(path.c_str(), &st), 0);
     bool isMounted = IsPathMounted(path);
     EXPECT_EQ(isMounted, false);
 

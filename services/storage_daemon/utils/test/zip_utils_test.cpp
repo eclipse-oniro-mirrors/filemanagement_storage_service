@@ -115,8 +115,11 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_GetDestFilePath_002, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "ZipUtilsTest_GetDestFilePath_002 start";
 
+    std::string dstFile = PATH_ZIP_TEST + "/ut_renamed_dst.txt";
+    struct stat st;
+    ASSERT_NE(stat(dstFile.c_str(), &st), 0);
     EXPECT_EQ(ZipUtil::GetDestFilePath("/data/storage_daemon_zip_test_dir/src.txt",
-        "ut_renamed_dst.txt", KeepStatus::KEEP_NONE_PARENT_PATH), "ut_renamed_dst.txt");
+        dstFile, KeepStatus::KEEP_NONE_PARENT_PATH), dstFile);
     EXPECT_EQ(ZipUtil::GetDestFilePath("/data/storage_daemon_zip_test_dir/src.txt",
         "../ut_evil.txt", KeepStatus::KEEP_NONE_PARENT_PATH), "");
 
@@ -141,7 +144,10 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_CreateZipFile_001, TestSize.Level1)
     EXPECT_NE(compressZip, nullptr);
     ZipUtil::CloseZipFile(compressZip);
 
-    compressZip = ZipUtil::CreateZipFile("/data/storage_daemon_zip_not_exist_dir/ut_create.zip");
+    std::string invalidZipPath = "/data/storage_daemon_zip_not_exist_dir/ut_create.zip";
+    struct stat st;
+    ASSERT_NE(stat(invalidZipPath.c_str(), &st), 0);
+    compressZip = ZipUtil::CreateZipFile(invalidZipPath);
     EXPECT_EQ(compressZip, nullptr);
 
     GTEST_LOG_(INFO) << "ZipUtilsTest_CreateZipFile_001 end";
@@ -244,7 +250,7 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_AddFileInZip_002, TestSize.Level1)
     zipFile compressZip = ZipUtil::CreateZipFile(zipPath);
     ASSERT_NE(compressZip, nullptr);
     int32_t ret = ZipUtil::AddFileInZip(compressZip, srcFile, KeepStatus::KEEP_NONE_PARENT_PATH,
-        "ut_renamed_dst.txt");
+        PATH_ZIP_TEST + "/ut_renamed_dst.txt");
     EXPECT_EQ(ret, 0);
     ZipUtil::CloseZipFile(compressZip);
 
@@ -271,6 +277,8 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_AddFileInZip_003, TestSize.Level1)
 
     std::string srcFile = PATH_ZIP_TEST + "/ut_src_not_exist.txt";
     std::string zipPath = PATH_ZIP_TEST + "/ut_dest.zip";
+    struct stat srcSt;
+    ASSERT_NE(stat(srcFile.c_str(), &srcSt), 0);
     zipFile compressZip = ZipUtil::CreateZipFile(zipPath);
     ASSERT_NE(compressZip, nullptr);
     int32_t ret = ZipUtil::AddFileInZip(compressZip, srcFile, KeepStatus::KEEP_NONE_PARENT_PATH);
