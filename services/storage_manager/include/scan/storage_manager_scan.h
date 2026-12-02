@@ -85,7 +85,6 @@ private:
     std::atomic<bool> stopScanFlag_{false};        // Scanning stop flag
     std::mutex scanMutex_;                          // Scanning for mutexes
     std::mutex fileMutex_;                          // File operation mutex lock
-    std::mutex calSizeMutex_;
     std::mutex lastScanTimeMutex_;
     // EventHandler related members
     std::mutex eventMutex_;
@@ -96,11 +95,11 @@ private:
     std::chrono::system_clock::time_point scanStartTime_;  // Scan start time
     std::chrono::system_clock::time_point scanEndTime_;    // Scan End Time
 
-    bool isFirstScan_{true};    // First scan flag
-    int64_t rootSize_ = 0;           // Space occupied by the root user (byte)
-    int64_t systemSize_ = 0;         // Space occupied by the system user (byte)
-    int64_t foundationSize_ = 0;         // Size of the space occupied by the foundation user (byte)
-    int64_t scanDurationMs_ = 0;     // Scanning duration (ms)
+    std::atomic<bool> isFirstScan_{true};    // First scan flag
+    std::atomic<int64_t> rootSize_{0};           // Space occupied by the root user (byte)
+    std::atomic<int64_t> systemSize_{0};         // Space occupied by the system user (byte)
+    std::atomic<int64_t> foundationSize_{0};     // Size of the space occupied by the foundation user (byte)
+    std::atomic<int64_t> scanDurationMs_{0};     // Scanning duration (ms)
     int64_t lastScanTime_ = 0;       // Last scan timestamp (ms)
 };
 

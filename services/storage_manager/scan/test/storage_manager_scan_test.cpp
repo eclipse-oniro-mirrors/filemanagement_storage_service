@@ -393,8 +393,8 @@ HWTEST_F(StorageManagerScanTest, STORAGE_CalculateFinalSizes_00001, testing::ext
     scanResult.systemSize = 1024 * 1024 * 200; // 200MB
     storageManagerScan.CalculateFinalSizes(startTimeMs, scanResult);
     // Verify calculations: rootSize = dirScanRootSize - rgmManagerRootSize
-    EXPECT_EQ(storageManagerScan.rootSize_, 1024 * 1024 * (500 - 50));
-    EXPECT_EQ(storageManagerScan.systemSize_, scanResult.systemSize);
+    EXPECT_EQ(storageManagerScan.rootSize_.load(), 1024 * 1024 * (500 - 50));
+    EXPECT_EQ(storageManagerScan.systemSize_.load(), scanResult.systemSize);
     GTEST_LOG_(INFO) << "STORAGE_CalculateFinalSizes_00001 end";
 }
 
@@ -1084,8 +1084,8 @@ HWTEST_F(StorageManagerScanTest, STORAGE_CalculateFinalSizes_00002, testing::ext
     storageManagerScan.CalculateFinalSizes(startTimeMs, scanResult);
     // Verify calculations
     int64_t expectedRootSize = scanResult.rootSize - scanResult.rgmManagerRootSize;
-    EXPECT_EQ(storageManagerScan.rootSize_, expectedRootSize);
-    EXPECT_EQ(storageManagerScan.systemSize_, scanResult.systemSize);
+    EXPECT_EQ(storageManagerScan.rootSize_.load(), expectedRootSize);
+    EXPECT_EQ(storageManagerScan.systemSize_.load(), scanResult.systemSize);
     GTEST_LOG_(INFO) << "STORAGE_CalculateFinalSizes_00002 end";
 }
 
@@ -1693,9 +1693,9 @@ HWTEST_F(StorageManagerScanTest, STORAGE_CalculateFinalSizes_00003, testing::ext
     scanResult.foundationSize = 1024 * 1024 * 100;
     storageManagerScan.foundationSize_ = 0;
     storageManagerScan.CalculateFinalSizes(startTimeMs, scanResult);
-    EXPECT_EQ(storageManagerScan.rootSize_, 1024 * 1024 * (500 - 50));
-    EXPECT_EQ(storageManagerScan.systemSize_, scanResult.systemSize);
-    EXPECT_EQ(storageManagerScan.foundationSize_, scanResult.foundationSize);
+    EXPECT_EQ(storageManagerScan.rootSize_.load(), 1024 * 1024 * (500 - 50));
+    EXPECT_EQ(storageManagerScan.systemSize_.load(), scanResult.systemSize);
+    EXPECT_EQ(storageManagerScan.foundationSize_.load(), scanResult.foundationSize);
     GTEST_LOG_(INFO) << "STORAGE_CalculateFinalSizes_00003 end";
 }
 

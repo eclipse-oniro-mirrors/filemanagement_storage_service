@@ -109,14 +109,12 @@ StorageManagerScan::~StorageManagerScan()
 
 int64_t StorageManagerScan::GetRootSize()
 {
-    std::lock_guard<std::mutex> lock(calSizeMutex_);
-    return StorageManagerScan::rootSize_;
+    return rootSize_.load();
 }
 
 int64_t StorageManagerScan::GetSystemSize()
 {
-    std::lock_guard<std::mutex> lock(calSizeMutex_);
-    return StorageManagerScan::systemSize_;
+    return systemSize_.load();
 }
 
 int32_t StorageManagerScan::Init()
@@ -136,25 +134,22 @@ int32_t StorageManagerScan::Init()
     int32_t ret = LoadScanResultFromFile();
     if (ret == E_OK) {
         LOGI("StorageManagerScan::Init LoadScanResultFromFile success, root=%{public}lld,"
-            " system=%{public}lld", static_cast<long long>(rootSize_),
-            static_cast<long long>(systemSize_));
+            " system=%{public}lld", static_cast<long long>(rootSize_.load()),
+            static_cast<long long>(systemSize_.load()));
         return E_OK;
     }
 
     LOGI("StorageManagerScan::Init LoadScanResultFromFile failed, ret=%{public}d,"
         "using default size", ret);
-    {
-        std::lock_guard<std::mutex> lock(calSizeMutex_);
-        rootSize_ = DEFAULT_ROOT_SIZE;
-        systemSize_ = DEFAULT_SYSTEM_SIZE;
-    }
+    rootSize_ = DEFAULT_ROOT_SIZE;
+    systemSize_ = DEFAULT_SYSTEM_SIZE;
     ret = SaveScanResultToFile();
     if (ret != E_OK) {
         LOGE("StorageManagerScan::Init SaveScanResultToFile failed, ret=%{public}d", ret);
         return ret;
     }
     LOGI("StorageManagerScan::Init success, root=%{public}lld, system=%{public}lld",
-        static_cast<long long>(rootSize_), static_cast<long long>(systemSize_));
+        static_cast<long long>(rootSize_.load()), static_cast<long long>(systemSize_.load()));
     return E_OK;
 }
 
@@ -199,7 +194,7 @@ bool StorageManagerScan::CheckScanPreconditions()
     // event-driven path on non-CDC builds).
     return true;
 #else
-    if (isFirstScan_) {
+    if (isFirstScan_.load()) {
         LOGI("CheckScanPreconditions: first scan, allow to scan");
         return true;
     }
@@ -257,7 +252,7 @@ void StorageManagerScan::LaunchScanWorker()
             LOGI("Removed scan timeout task");
         }
         isScanRunning_.store(false);
-        isFirstScan_ = false;
+        isFirstScan_.store(false);
         LOGI("Scan worker thread completed");
     }).detach();
 
@@ -299,8 +294,8 @@ int32_t StorageManagerScan::ExecuteScan()
     CalculateFinalSizes(startTimeMs, scanResult);
     SaveAndReportScanResults(scanResult);
     LOGI("ExecuteScan success, duration=%{public}lldms, root=%{public}lld, system=%{public}lld",
-        static_cast<long long>(scanDurationMs_), static_cast<long long>(rootSize_),
-        static_cast<long long>(systemSize_));
+        static_cast<long long>(scanDurationMs_.load()), static_cast<long long>(rootSize_.load()),
+        static_cast<long long>(systemSize_.load()));
     return E_OK;
 }
 
@@ -330,9 +325,9 @@ void StorageManagerScan::ReportScanResult()
     LOGI("ReportScanResult start");
     std::ostringstream extraData;
     GetCurrentTime(extraData);
-    extraData << "{scanDurationMs:" << scanDurationMs_ << "}" << std::endl;
-    extraData << "{rootSize:" << ConvertBytesToMB(rootSize_, ACCURACY_NUM) << "MB}" << std::endl;
-    extraData << "{systemSize:" << ConvertBytesToMB(systemSize_, ACCURACY_NUM) << "MB}" << std::endl;
+    extraData << "{scanDurationMs:" << scanDurationMs_.load() << "}" << std::endl;
+    extraData << "{rootSize:" << ConvertBytesToMB(rootSize_.load(), ACCURACY_NUM) << "MB}" << std::endl;
+    extraData << "{systemSize:" << ConvertBytesToMB(systemSize_.load(), ACCURACY_NUM) << "MB}" << std::endl;
     StorageService::StorageRadar::ReportSpaceRadar("StorageManagerScan", E_SCAN_RESULT, extraData.str());
     LOGI("ReportScanResult end");
 }
@@ -350,9 +345,9 @@ void StorageManagerScan::ReportLargeFilesAndDirs(const std::vector<LargeFileInfo
 
     std::ostringstream extraData;
     GetCurrentTime(extraData);
-    extraData << "{scanDurationMs:" << scanDurationMs_ << "}" << std::endl;
-    extraData << "{rootSize:" << ConvertBytesToMB(rootSize_, ACCURACY_NUM) << "MB}" << std::endl;
-    extraData << "{systemSize:" << ConvertBytesToMB(systemSize_, ACCURACY_NUM) << "MB}" << std::endl;
+    extraData << "{scanDurationMs:" << scanDurationMs_.load() << "}" << std::endl;
+    extraData << "{rootSize:" << ConvertBytesToMB(rootSize_.load(), ACCURACY_NUM) << "MB}" << std::endl;
+    extraData << "{systemSize:" << ConvertBytesToMB(systemSize_.load(), ACCURACY_NUM) << "MB}" << std::endl;
 
     // Report large files (top 15 files > 1MB)
     if (!largeFiles.empty()) {
@@ -382,7 +377,6 @@ void StorageManagerScan::ReportLargeFilesAndDirs(const std::vector<LargeFileInfo
 
 void StorageManagerScan::CalculateFinalSizes(int64_t startTimeMs, const ScanResult &scanResult)
 {
-    std::lock_guard<std::mutex> lock(calSizeMutex_);
     scanEndTime_ = std::chrono::system_clock::now();
     auto endTimeMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                scanEndTime_.time_since_epoch()).count();
@@ -398,8 +392,8 @@ void StorageManagerScan::CalculateFinalSizes(int64_t startTimeMs, const ScanResu
     // CDC: report large files/dirs on every scan, no size-change threshold.
     ReportLargeFilesAndDirs(scanResult.largeFiles, scanResult.largeDirs);
 #else
-    if (std::abs(rootSize + systemSize + foundationSize - rootSize_ - systemSize_ - foundationSize_) >
-        SCAN_SIZE_CHANGE_THRESHOLD) {
+    if (std::abs(rootSize + systemSize + foundationSize - rootSize_.load() - systemSize_.load()
+        - foundationSize_.load()) > SCAN_SIZE_CHANGE_THRESHOLD) {
         ReportLargeFilesAndDirs(scanResult.largeFiles, scanResult.largeDirs);
     }
 #endif
@@ -559,14 +553,11 @@ int32_t StorageManagerScan::LoadScanResultFromFile()
         cJSON_Delete(root);
         return E_ERR;
     }
-    {
-        std::lock_guard<std::mutex> lock(calSizeMutex_);
-        rootSize_ = static_cast<int64_t>(rootSizeItem->valuedouble);
-        systemSize_ = static_cast<int64_t>(systemSizeItem->valuedouble);
-    }
+    rootSize_ = static_cast<int64_t>(rootSizeItem->valuedouble);
+    systemSize_ = static_cast<int64_t>(systemSizeItem->valuedouble);
     cJSON_Delete(root);
     LOGI("LoadScanResultFromFile success, root=%{public}lld, system=%{public}lld",
-        static_cast<long long>(rootSize_), static_cast<long long>(systemSize_));
+        static_cast<long long>(rootSize_.load()), static_cast<long long>(systemSize_.load()));
     return E_OK;
 }
 
@@ -584,11 +575,10 @@ int32_t StorageManagerScan::SaveScanResultToFile()
         LOGE("SaveScanResultToFile: cJSON_CreateObject failed");
         return E_ERR;
     }
-    {
-        std::lock_guard<std::mutex> lock(calSizeMutex_);
-        cJSON_AddNumberToObject(root, "rootSize", static_cast<double>(rootSize_));
-        cJSON_AddNumberToObject(root, "systemSize", static_cast<double>(systemSize_));
-    }
+    int64_t rootSize = rootSize_.load();
+    int64_t systemSize = systemSize_.load();
+    cJSON_AddNumberToObject(root, "rootSize", static_cast<double>(rootSize));
+    cJSON_AddNumberToObject(root, "systemSize", static_cast<double>(systemSize));
     char* jsonChar = cJSON_Print(root);
     cJSON_Delete(root);
     if (jsonChar == NULL) {
@@ -610,7 +600,7 @@ int32_t StorageManagerScan::SaveScanResultToFile()
     outFile.close();
     StorageDaemon::ChMod(filePath.c_str(), S_IRUSR | S_IWUSR);
     LOGI("SaveScanResultToFile success, path=%{public}s, root=%{public}lld, system=%{public}lld",
-        filePath.c_str(), static_cast<long long>(rootSize_), static_cast<long long>(systemSize_));
+        filePath.c_str(), static_cast<long long>(rootSize), static_cast<long long>(systemSize));
 
     return E_OK;
 }
