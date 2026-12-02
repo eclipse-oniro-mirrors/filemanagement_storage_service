@@ -43,6 +43,7 @@ namespace {
     const std::string PATH_RMDIR = "/data/storage_daemon_rmdir_test_dir";
     const std::string PATH_MKDIR = "/data/storage_daemon_mkdir_test_dir";
     const std::string PATH_MOUNT = "/data/storage_daemon_mount_test_dir";
+    const std::string PATH_ISMOUNT = "/data/storage_daemon_ismount_test_dir";
 }
 
 int32_t ChMod(const std::string &path, mode_t mode);
@@ -66,6 +67,7 @@ void FileUtilsTest::SetUp(void)
     StorageTest::StorageTestUtils::RmDirRecurse(PATH_MKDIR);
     StorageTest::StorageTestUtils::RmDirRecurse(PATH_RMDIR);
     StorageTest::StorageTestUtils::RmDirRecurse(PATH_MOUNT);
+    StorageTest::StorageTestUtils::RmDirRecurse(PATH_ISMOUNT);
 }
 
 void FileUtilsTest::TearDown(void)
@@ -75,6 +77,8 @@ void FileUtilsTest::TearDown(void)
     StorageTest::StorageTestUtils::RmDirRecurse(PATH_MKDIR);
     StorageTest::StorageTestUtils::RmDirRecurse(PATH_RMDIR);
     StorageTest::StorageTestUtils::RmDirRecurse(PATH_MOUNT);
+    (void)UMount(PATH_ISMOUNT);
+    StorageTest::StorageTestUtils::RmDirRecurse(PATH_ISMOUNT);
 }
 
 /**
@@ -1679,7 +1683,7 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_StringToUint32_001, TestSize.Level1)
 
 /**
  * @tc.name: FileUtilsTest_IsPathMounted_001
- * @tc.desc: Verify the IsPathMounted function when the path is a mount point.
+ * @tc.desc: Verify the IsPathMounted function across a full mount lifecycle.
  * @tc.type: FUNC
  * @tc.require: AR000GK4HB
  */
@@ -1687,15 +1691,28 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_001, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_001 start";
 
-    std::string path = "/data";
+    std::string path = PATH_ISMOUNT;
+    mode_t mode = 0770;
+    bool bRet = StorageTest::StorageTestUtils::MkDir(path, mode);
+    ASSERT_TRUE(bRet);
+    EXPECT_FALSE(IsPathMounted(path));
+
+    int32_t mRet = Mount("tmpfs", path, "tmpfs", 0, nullptr);
+    ASSERT_EQ(mRet, 0);
+    ASSERT_TRUE(StorageTest::StorageTestUtils::CheckMount(path));
     EXPECT_TRUE(IsPathMounted(path));
+
+    ASSERT_EQ(UMount(path), 0);
+    EXPECT_FALSE(IsPathMounted(path));
+
+    StorageTest::StorageTestUtils::RmDirRecurse(path);
 
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_001 end";
 }
 
 /**
  * @tc.name: FileUtilsTest_IsPathMounted_002
- * @tc.desc: Verify the IsPathMounted function when the path is an existing non-mount directory.
+ * @tc.desc: Verify the IsPathMounted function when the path does not exist.
  * @tc.type: FUNC
  * @tc.require: AR000GK4HB
  */
@@ -1703,19 +1720,15 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_002, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_002 start";
 
-    std::string path = "/data/storage_daemon_ismount_test_dir";
-    mode_t mode = 0770;
-    bool bRet = StorageTest::StorageTestUtils::MkDir(path, mode);
-    ASSERT_TRUE(bRet);
+    std::string path = "/data/storage_daemon_ismount_not_exist_dir";
     EXPECT_FALSE(IsPathMounted(path));
-    StorageTest::StorageTestUtils::RmDirRecurse(path);
 
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_002 end";
 }
 
 /**
  * @tc.name: FileUtilsTest_IsPathMounted_003
- * @tc.desc: Verify the IsPathMounted function when the path does not exist.
+ * @tc.desc: Verify the IsPathMounted function when the path is empty.
  * @tc.type: FUNC
  * @tc.require: AR000GK4HB
  */
@@ -1723,15 +1736,15 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_003, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_003 start";
 
-    std::string path = "/data/storage_daemon_ismount_not_exist_dir";
-    EXPECT_FALSE(IsPathMounted(path));
+    std::string path = "";
+    EXPECT_TRUE(IsPathMounted(path));
 
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_003 end";
 }
 
 /**
  * @tc.name: FileUtilsTest_IsPathMounted_004
- * @tc.desc: Verify the IsPathMounted function when the path is empty.
+ * @tc.desc: Verify the IsPathMounted function when the path ends with a slash on a mount point created by the test.
  * @tc.type: FUNC
  * @tc.require: AR000GK4HB
  */
@@ -1739,27 +1752,22 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_004, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_004 start";
 
-    std::string path = "";
-    EXPECT_TRUE(IsPathMounted(path));
+    std::string path = PATH_ISMOUNT;
+    mode_t mode = 0770;
+    bool bRet = StorageTest::StorageTestUtils::MkDir(path, mode);
+    ASSERT_TRUE(bRet);
+    int32_t mRet = Mount("tmpfs", path, "tmpfs", 0, nullptr);
+    ASSERT_EQ(mRet, 0);
+    ASSERT_TRUE(StorageTest::StorageTestUtils::CheckMount(path));
+
+    std::string slashPath = path + "/";
+    EXPECT_TRUE(IsPathMounted(slashPath));
+    EXPECT_EQ(slashPath, path);
+
+    ASSERT_EQ(UMount(path), 0);
+    StorageTest::StorageTestUtils::RmDirRecurse(path);
 
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_004 end";
-}
-
-/**
- * @tc.name: FileUtilsTest_IsPathMounted_005
- * @tc.desc: Verify the IsPathMounted function when the path ends with a slash.
- * @tc.type: FUNC
- * @tc.require: AR000GK4HB
- */
-HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_005, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_005 start";
-
-    std::string path = "/data/";
-    EXPECT_TRUE(IsPathMounted(path));
-    EXPECT_EQ(path, "/data");
-
-    GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_005 end";
 }
 } // namespace StorageDaemon
 } // namespace OHOS
