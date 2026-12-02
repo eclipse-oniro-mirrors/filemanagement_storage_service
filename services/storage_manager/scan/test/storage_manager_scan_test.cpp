@@ -1107,7 +1107,7 @@ HWTEST_F(StorageManagerScanTest, STORAGE_ReportLargeFilesAndDirs_00001, testing:
     storageManagerScan.scanDurationMs_ = 5000;
     std::vector<LargeFileInfo> largeFiles;
     std::vector<LargeDirInfo> largeDirs;
-    storageManagerScan.ReportLargeFilesAndDirs(largeFiles, largeDirs);
+    storageManagerScan.ReportLargeFilesAndDirs(largeFiles, largeDirs, 5000);
     // Should return early when both lists are empty
     EXPECT_TRUE(true);
     GTEST_LOG_(INFO) << "STORAGE_ReportLargeFilesAndDirs_00001 end";
@@ -1135,7 +1135,7 @@ HWTEST_F(StorageManagerScanTest, STORAGE_ReportLargeFilesAndDirs_00002, testing:
     std::vector<LargeDirInfo> largeDirs;
     largeDirs.push_back(LargeDirInfo("/data/dir1", 1024 * 1024 * 15));
     largeDirs.push_back(LargeDirInfo("/data/dir2", 1024 * 1024 * 20));
-    storageManagerScan.ReportLargeFilesAndDirs(largeFiles, largeDirs);
+    storageManagerScan.ReportLargeFilesAndDirs(largeFiles, largeDirs, 5000);
     // Should process and report without crash
     EXPECT_TRUE(true);
     GTEST_LOG_(INFO) << "STORAGE_ReportLargeFilesAndDirs_00002 end";
@@ -1640,7 +1640,7 @@ HWTEST_F(StorageManagerScanTest, STORAGE_ReportLargeFilesAndDirs_00003, testing:
         largeFiles.push_back(LargeFileInfo("/data/file" + std::to_string(i) + ".dat", 1024 * 1024 * (i + 1)));
     }
     std::vector<LargeDirInfo> largeDirs;
-    storageManagerScan.ReportLargeFilesAndDirs(largeFiles, largeDirs);
+    storageManagerScan.ReportLargeFilesAndDirs(largeFiles, largeDirs, 5000);
     EXPECT_TRUE(true);
     GTEST_LOG_(INFO) << "STORAGE_ReportLargeFilesAndDirs_00003 end";
 }
@@ -1666,7 +1666,7 @@ HWTEST_F(StorageManagerScanTest, STORAGE_ReportLargeFilesAndDirs_00004, testing:
     for (int i = 0; i < 20; ++i) {
         largeDirs.push_back(LargeDirInfo("/data/dir" + std::to_string(i), 1024 * 1024 * (i + 5)));
     }
-    storageManagerScan.ReportLargeFilesAndDirs(largeFiles, largeDirs);
+    storageManagerScan.ReportLargeFilesAndDirs(largeFiles, largeDirs, 5000);
     EXPECT_TRUE(true);
     GTEST_LOG_(INFO) << "STORAGE_ReportLargeFilesAndDirs_00004 end";
 }

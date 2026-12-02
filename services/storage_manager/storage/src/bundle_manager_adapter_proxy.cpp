@@ -340,8 +340,8 @@ ErrCode BundleManagerAdapterProxy::InnerGetVectorFromParcelIntelligent(MessagePa
             LOGE("read data from ashmem fail, length %{public}zu", dataSize);
             return ERR_APPEXECFWK_PARCEL_ERROR;
         }
-        if (dataSize > static_cast<size_t>(ashMemSize)) {
-            LOGE("dataSize %{public}zu exceeds ashmem size %{public}d", dataSize, ashMemSize);
+        if (ashMemSize <= 0 || dataSize > static_cast<size_t>(ashMemSize)) {
+            LOGE("invalid ashMemSize=%{public}d, dataSize=%{public}zu", ashMemSize, dataSize);
             free(buffer);
             return ERR_APPEXECFWK_PARCEL_ERROR;
         }
