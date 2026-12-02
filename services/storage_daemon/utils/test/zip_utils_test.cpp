@@ -135,7 +135,7 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_CreateZipFile_001, TestSize.Level1)
 
     mode_t mode = 0770;
     bool bRet = StorageTestUtils::MkDir(PATH_ZIP_TEST, mode);
-    ASSERT_TRUE(bRet);
+    ASSERT_EQ(bRet, true);
 
     zipFile compressZip = ZipUtil::CreateZipFile(PATH_ZIP_TEST + "/ut_create.zip");
     EXPECT_NE(compressZip, nullptr);
@@ -149,7 +149,7 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_CreateZipFile_001, TestSize.Level1)
 
 /**
  * @tc.name: ZipUtilsTest_CloseZipFile_001
- * @tc.desc: Verify the CloseZipFile function when the zipfile is nullptr.
+ * @tc.desc: Verify the CloseZipFile function with nullptr does not finalize the zip, and a valid close finalizes it.
  * @tc.type: FUNC
  * @tc.require: AR000GK4HB
  */
@@ -157,8 +157,29 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_CloseZipFile_001, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "ZipUtilsTest_CloseZipFile_001 start";
 
+    mode_t mode = 0770;
+    bool bRet = StorageTestUtils::MkDir(PATH_ZIP_TEST, mode);
+    ASSERT_EQ(bRet, true);
+
+    std::string srcFile = PATH_ZIP_TEST + "/ut_src.txt";
+    std::string zipPath = PATH_ZIP_TEST + "/ut_close.zip";
+    std::ofstream outFile(srcFile, std::ios::out | std::ios::trunc);
+    ASSERT_EQ(outFile.is_open(), true);
+    outFile << "hello zip close test";
+    outFile.close();
+
+    zipFile compressZip = ZipUtil::CreateZipFile(zipPath);
+    ASSERT_NE(compressZip, nullptr);
+    int32_t ret = ZipUtil::AddFileInZip(compressZip, srcFile, KeepStatus::KEEP_NONE_PARENT_PATH);
+    EXPECT_EQ(ret, 0);
+    EXPECT_EQ(ReadFileTail(zipPath, ZIP_TAIL_CHECK_LENGTH).find(ZIP_EOCD_RECORD), std::string::npos);
+
     zipFile nullZip = nullptr;
     ZipUtil::CloseZipFile(nullZip);
+    EXPECT_EQ(ReadFileTail(zipPath, ZIP_TAIL_CHECK_LENGTH).find(ZIP_EOCD_RECORD), std::string::npos);
+
+    ZipUtil::CloseZipFile(compressZip);
+    EXPECT_NE(ReadFileTail(zipPath, ZIP_TAIL_CHECK_LENGTH).find(ZIP_EOCD_RECORD), std::string::npos);
 
     GTEST_LOG_(INFO) << "ZipUtilsTest_CloseZipFile_001 end";
 }
@@ -175,12 +196,12 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_AddFileInZip_001, TestSize.Level1)
 
     mode_t mode = 0770;
     bool bRet = StorageTestUtils::MkDir(PATH_ZIP_TEST, mode);
-    ASSERT_TRUE(bRet);
+    ASSERT_EQ(bRet, true);
 
     std::string srcFile = PATH_ZIP_TEST + "/ut_src.txt";
     std::string zipPath = PATH_ZIP_TEST + "/ut_dest.zip";
     std::ofstream outFile(srcFile, std::ios::out | std::ios::trunc);
-    ASSERT_TRUE(outFile.is_open());
+    ASSERT_EQ(outFile.is_open(), true);
     outFile << "hello zip unit test";
     outFile.close();
 
@@ -211,12 +232,12 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_AddFileInZip_002, TestSize.Level1)
 
     mode_t mode = 0770;
     bool bRet = StorageTestUtils::MkDir(PATH_ZIP_TEST, mode);
-    ASSERT_TRUE(bRet);
+    ASSERT_EQ(bRet, true);
 
     std::string srcFile = PATH_ZIP_TEST + "/ut_src.txt";
     std::string zipPath = PATH_ZIP_TEST + "/ut_dest.zip";
     std::ofstream outFile(srcFile, std::ios::out | std::ios::trunc);
-    ASSERT_TRUE(outFile.is_open());
+    ASSERT_EQ(outFile.is_open(), true);
     outFile << "hello zip unit test renamed";
     outFile.close();
 
@@ -246,7 +267,7 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_AddFileInZip_003, TestSize.Level1)
 
     mode_t mode = 0770;
     bool bRet = StorageTestUtils::MkDir(PATH_ZIP_TEST, mode);
-    ASSERT_TRUE(bRet);
+    ASSERT_EQ(bRet, true);
 
     std::string srcFile = PATH_ZIP_TEST + "/ut_src_not_exist.txt";
     std::string zipPath = PATH_ZIP_TEST + "/ut_dest.zip";
@@ -271,12 +292,12 @@ HWTEST_F(ZipUtilsTest, ZipUtilsTest_AddFileInZip_004, TestSize.Level1)
 
     mode_t mode = 0770;
     bool bRet = StorageTestUtils::MkDir(PATH_ZIP_TEST, mode);
-    ASSERT_TRUE(bRet);
+    ASSERT_EQ(bRet, true);
 
     std::string srcFile = PATH_ZIP_TEST + "/ut_src.txt";
     std::string zipPath = PATH_ZIP_TEST + "/ut_dest.zip";
     std::ofstream outFile(srcFile, std::ios::out | std::ios::trunc);
-    ASSERT_TRUE(outFile.is_open());
+    ASSERT_EQ(outFile.is_open(), true);
     outFile << "hello zip unit test";
     outFile.close();
 
