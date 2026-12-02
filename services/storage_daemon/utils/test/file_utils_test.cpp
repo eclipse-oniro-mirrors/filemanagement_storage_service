@@ -1694,16 +1694,20 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_001, TestSize.Level1)
     std::string path = PATH_ISMOUNT;
     mode_t mode = 0770;
     bool bRet = StorageTest::StorageTestUtils::MkDir(path, mode);
-    ASSERT_TRUE(bRet);
-    EXPECT_FALSE(IsPathMounted(path));
+    ASSERT_EQ(bRet, true);
+    bool isMounted = IsPathMounted(path);
+    EXPECT_EQ(isMounted, false);
 
     int32_t mRet = Mount("tmpfs", path, "tmpfs", 0, nullptr);
     ASSERT_EQ(mRet, 0);
-    ASSERT_TRUE(StorageTest::StorageTestUtils::CheckMount(path));
-    EXPECT_TRUE(IsPathMounted(path));
+    bool checkMounted = StorageTest::StorageTestUtils::CheckMount(path);
+    ASSERT_EQ(checkMounted, true);
+    isMounted = IsPathMounted(path);
+    EXPECT_EQ(isMounted, true);
 
     ASSERT_EQ(UMount(path), 0);
-    EXPECT_FALSE(IsPathMounted(path));
+    isMounted = IsPathMounted(path);
+    EXPECT_EQ(isMounted, false);
 
     StorageTest::StorageTestUtils::RmDirRecurse(path);
 
@@ -1721,7 +1725,8 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_002, TestSize.Level1)
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_002 start";
 
     std::string path = "/data/storage_daemon_ismount_not_exist_dir";
-    EXPECT_FALSE(IsPathMounted(path));
+    bool isMounted = IsPathMounted(path);
+    EXPECT_EQ(isMounted, false);
 
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_002 end";
 }
@@ -1737,7 +1742,8 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_003, TestSize.Level1)
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_003 start";
 
     std::string path = "";
-    EXPECT_TRUE(IsPathMounted(path));
+    bool isMounted = IsPathMounted(path);
+    EXPECT_EQ(isMounted, true);
 
     GTEST_LOG_(INFO) << "FileUtilsTest_IsPathMounted_003 end";
 }
@@ -1755,13 +1761,15 @@ HWTEST_F(FileUtilsTest, FileUtilsTest_IsPathMounted_004, TestSize.Level1)
     std::string path = PATH_ISMOUNT;
     mode_t mode = 0770;
     bool bRet = StorageTest::StorageTestUtils::MkDir(path, mode);
-    ASSERT_TRUE(bRet);
+    ASSERT_EQ(bRet, true);
     int32_t mRet = Mount("tmpfs", path, "tmpfs", 0, nullptr);
     ASSERT_EQ(mRet, 0);
-    ASSERT_TRUE(StorageTest::StorageTestUtils::CheckMount(path));
+    bool checkMounted = StorageTest::StorageTestUtils::CheckMount(path);
+    ASSERT_EQ(checkMounted, true);
 
     std::string slashPath = path + "/";
-    EXPECT_TRUE(IsPathMounted(slashPath));
+    bool isMounted = IsPathMounted(slashPath);
+    EXPECT_EQ(isMounted, true);
     EXPECT_EQ(slashPath, path);
 
     ASSERT_EQ(UMount(path), 0);
