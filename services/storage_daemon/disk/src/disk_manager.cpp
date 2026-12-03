@@ -62,6 +62,7 @@ std::shared_ptr<DiskInfo> DiskManager::MatchConfig(NetlinkData *data)
     unsigned int minor = static_cast<unsigned int>(minorLong);
     dev_t device = makedev(major, minor);
 
+    std::lock_guard<std::mutex> lock(lock_);
     for (auto config : diskConfig_) {
         if ((config != nullptr) && config->IsMatch(devPath)) {
             auto diskInfo = std::make_shared<DiskInfo>(device);
