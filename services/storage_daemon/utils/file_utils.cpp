@@ -1131,6 +1131,29 @@ void TraverseDirUevent(const std::string &path, bool flag)
     (void)closedir(dir);
 }
 
+static bool IsPathMountedByStatx(const std::string &path)
+{
+    struct statx stx;
+    if (memset_s(&stx, sizeof(stx), 0, sizeof(stx)) != EOK) {
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< memset_s failed");
+        return false;
+    }
+    if (syscall(SYS_statx, AT_FDCWD, path.c_str(), 0, STATX_BASIC_STATS, &stx) != 0) {
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< statx failed, errno=%{public}d", errno);
+        return false;
+    }
+    if ((stx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) == 0) {
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< STATX_ATTR_MOUNT_ROOT not supported");
+        return false;
+    }
+    if ((stx.stx_attributes & STATX_ATTR_MOUNT_ROOT) == 0) {
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< path is not mounted");
+        return false;
+    }
+    LOGD("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT SUCCESS <<< path is mounted");
+    return true;
+}
+
 bool IsPathMounted(std::string &path)
 {
     if (path.empty()) {
@@ -1139,15 +1162,8 @@ bool IsPathMounted(std::string &path)
     if (path.back() == '/') {
         path.pop_back();
     }
-    struct statx stx;
-    if (memset_s(&stx, sizeof(stx), 0, sizeof(stx)) == EOK &&
-        syscall(SYS_statx, AT_FDCWD, path.c_str(), 0, STATX_BASIC_STATS, &stx) == 0 &&
-        (stx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) != 0) {
-        if ((stx.stx_attributes & STATX_ATTR_MOUNT_ROOT) != 0) {
-            LOGD("[L8:FileUtils] IsPathMounted: <<< EXIT SUCCESS <<< path is mounted");
-            return true;
-        }
-        return false;
+    if (IsPathMountedByStatx(path)) {
+        return true;
     }
     std::ifstream inputStream(MOUNT_POINT_INFO, std::ios::in);
     if (!inputStream.is_open()) {
