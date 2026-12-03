@@ -17,6 +17,7 @@
 #include "utils/volume_op_diag.h"
 
 #include <cerrno>
+#include <cinttypes>
 #include <cstdint>
 #include <cstdlib>
 #include <dirent.h>
@@ -1134,8 +1135,9 @@ void TraverseDirUevent(const std::string &path, bool flag)
 static bool IsPathMountedByStatx(const std::string &path)
 {
     struct statx stx;
-    if (memset_s(&stx, sizeof(stx), 0, sizeof(stx)) != EOK) {
-        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< memset_s failed");
+    errno_t memsetRet = memset_s(&stx, sizeof(stx), 0, sizeof(stx));
+    if (memsetRet != EOK) {
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< memset_s failed, ret=%{public}d", memsetRet);
         return false;
     }
     if (syscall(SYS_statx, AT_FDCWD, path.c_str(), 0, STATX_BASIC_STATS, &stx) != 0) {
@@ -1143,11 +1145,13 @@ static bool IsPathMountedByStatx(const std::string &path)
         return false;
     }
     if ((stx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) == 0) {
-        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< STATX_ATTR_MOUNT_ROOT not supported");
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< STATX_ATTR_MOUNT_ROOT not supported, "
+            "attributesMask=%{public}" PRIu64, stx.stx_attributes_mask);
         return false;
     }
     if ((stx.stx_attributes & STATX_ATTR_MOUNT_ROOT) == 0) {
-        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< path is not mounted");
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< path is not mounted, attributes=%{public}"
+            PRIu64, stx.stx_attributes);
         return false;
     }
     LOGD("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT SUCCESS <<< path is mounted");
