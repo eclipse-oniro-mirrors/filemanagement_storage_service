@@ -44,9 +44,11 @@ StorageSpaceManagerClient::~StorageSpaceManagerClient()
 
 sptr<IStorageSpaceManager> StorageSpaceManagerClient::GetProxy()
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (storageSpaceManager_ != nullptr) {
-        return storageSpaceManager_;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (storageSpaceManager_ != nullptr) {
+            return storageSpaceManager_;
+        }
     }
     auto samgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     if (samgr == nullptr) {
@@ -56,6 +58,10 @@ sptr<IStorageSpaceManager> StorageSpaceManagerClient::GetProxy()
     auto object = samgr->CheckSystemAbility(STORAGE_SPACE_MANAGER_SA_ID);
     if (object == nullptr) {
         return nullptr;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (storageSpaceManager_ != nullptr) {
+        return storageSpaceManager_;
     }
     storageSpaceManager_ = iface_cast<IStorageSpaceManager>(object);
     if (storageSpaceManager_ == nullptr) {
