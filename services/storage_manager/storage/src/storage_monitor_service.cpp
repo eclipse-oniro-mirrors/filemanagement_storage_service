@@ -114,6 +114,9 @@ void StorageMonitorService::StartStorageMonitorTask()
     LOGI("StorageMonitorService, start deicve storage monitor task.");
     std::unique_lock<std::mutex> lock(eventMutex_);
     if (eventHandler_ == nullptr) {
+        if (eventThread_.joinable()) {
+            eventThread_.join();
+        }
         eventThread_ = std::thread(&StorageMonitorService::StartEventHandler, this);
         eventCon_.wait_for(lock, std::chrono::milliseconds(WAIT_THREAD_TIMEOUT_MS), [this] {
             return eventHandler_ != nullptr;

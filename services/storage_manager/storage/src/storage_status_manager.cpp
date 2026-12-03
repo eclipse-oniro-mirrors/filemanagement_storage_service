@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <cinttypes>
+
 #include "storage/storage_status_manager.h"
 #include "accesstoken_kit.h"
 #include "file_cache_adapter.h"
@@ -694,15 +696,12 @@ int32_t StorageStatusManager::GetSystemDataSize(int64_t &systemDataSize)
         }
     }
 
-    systemDataSize = StorageManagerScan::GetInstance().GetRootSize() +
-        StorageManagerScan::GetInstance().GetSystemSize() + otherUidSizeSum + usedMetadata;
+    auto snap = StorageManagerScan::GetInstance().GetSizeSnapshot();
+    systemDataSize = snap.rootSize + snap.systemSize + otherUidSizeSum + usedMetadata;
     StorageRadar::ReportFucBehavior("GetSystemDataSize", DEFAULT_USERID, "GetSystemDataSize End", err);
-    LOGI("StorageStatusManager::GetSystemDataSize root=%{public}lld, system=%{public}lld,"
-        " other=%{public}lld, usedMeta=%{public}lld, total=%{public}lld",
-        static_cast<long long>(StorageManagerScan::GetInstance().GetRootSize()),
-        static_cast<long long>(StorageManagerScan::GetInstance().GetSystemSize()),
-        static_cast<long long>(otherUidSizeSum), static_cast<long long>(usedMetadata),
-        static_cast<long long>(systemDataSize));
+    LOGI("StorageStatusManager::GetSystemDataSize root=%{public}" PRId64 ", system=%{public}" PRId64
+        ", other=%{public}" PRId64 ", usedMeta=%{public}" PRId64 ", total=%{public}" PRId64,
+        snap.rootSize, snap.systemSize, otherUidSizeSum, usedMetadata, systemDataSize);
     return E_OK;
 }
 } // StorageManager

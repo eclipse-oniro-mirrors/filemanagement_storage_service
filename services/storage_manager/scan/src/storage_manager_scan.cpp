@@ -97,6 +97,10 @@ void StorageManagerScan::InitEventHandler()
 StorageManagerScan::~StorageManagerScan()
 {
     LOGI("StorageManagerScan Destructor.");
+    stopScanFlag_.store(true);
+    if (scanWorkerThread_.joinable()) {
+        scanWorkerThread_.join();
+    }
     std::unique_lock<std::mutex> lock(eventMutex_);
     if ((scanEventHandler_ != nullptr) && (scanEventHandler_->GetEventRunner() != nullptr)) {
         scanEventHandler_->RemoveAllEvents();
@@ -247,7 +251,10 @@ void StorageManagerScan::LaunchScanWorker()
     }
 
     // Scan worker thread
-    std::thread([this]() {
+    if (scanWorkerThread_.joinable()) {
+        scanWorkerThread_.join();
+    }
+    scanWorkerThread_ = std::thread([this]() {
         pthread_setname_np(pthread_self(), "storage_mgr_scan");
         LOGI("Scan worker thread started");
         int32_t ret = ExecuteScan();
@@ -264,7 +271,7 @@ void StorageManagerScan::LaunchScanWorker()
         bool expected = true;
         isFirstScan_.compare_exchange_strong(expected, false);
         LOGI("Scan worker thread completed");
-    }).detach();
+    });
 
     // Post delayed timeout task using EventHandler instead of detached thread
     std::lock_guard<std::mutex> lock(eventMutex_);
@@ -592,8 +599,9 @@ int32_t StorageManagerScan::SaveScanResultToFile()
         LOGE("SaveScanResultToFile: cJSON_CreateObject failed");
         return E_ERR;
     }
-    int64_t rootSize = rootSize_.load();
-    int64_t systemSize = systemSize_.load();
+    auto snap = GetSizeSnapshot();
+    int64_t rootSize = snap.rootSize;
+    int64_t systemSize = snap.systemSize;
     cJSON_AddNumberToObject(root, "rootSize", static_cast<double>(rootSize));
     cJSON_AddNumberToObject(root, "systemSize", static_cast<double>(systemSize));
     char* jsonChar = cJSON_Print(root);

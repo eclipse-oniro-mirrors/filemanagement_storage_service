@@ -99,6 +99,7 @@ private:
     std::mutex eventMutex_;
     std::condition_variable eventCon_;
     std::thread eventThread_;
+    std::thread scanWorkerThread_;
     std::shared_ptr<AppExecFwk::EventHandler> scanEventHandler_ = nullptr;
 
     std::chrono::system_clock::time_point scanStartTime_;  // Scan start time
