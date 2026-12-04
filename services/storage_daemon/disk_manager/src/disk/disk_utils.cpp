@@ -622,7 +622,7 @@ int32_t DiskUtils::FormatPartition(const std::string &devPath,
         LOGI("[L3:DiskUtils] FormatPartition FixTypeIdentifier output: %{public}s", str.c_str());
     }
     if (ret != E_OK) {
-        LOGI("[L3:DiskUtils] FormatPartition: <<< EXIT FAILED <<< FixTypeIdentifier failed, ret=%{public}d.", ret);
+        LOGE("[L3:DiskUtils] FormatPartition: <<< EXIT FAILED <<< FixTypeIdentifier failed, ret=%{public}d.", ret);
         return ret;
     }
     LOGI("[L3:DiskUtils] FormatPartitionInfo: <<< EXIT SUCCESS <<<");
@@ -1157,7 +1157,7 @@ int64_t DiskUtils::GetDiscCapacity(int cmdFd, const std::string& discType)
         ret = GetReadCapacitySize(cmdFd, totalSize);
     }
     if (ret != E_OK) {
-        LOGI("GetDiscCapacity failed, ret=%{public}d", ret);
+        LOGE("GetDiscCapacity failed, ret=%{public}d", ret);
         return 0;
     }
     return totalSize;
@@ -1244,7 +1244,7 @@ int32_t DiskUtils::GetCapacity(const std::string& devPath, int64_t &totalSize, i
             totalSize = bdTotalCapacity;
             usedSize = bdUsedCapacity;
         } else {
-            LOGI("GetCapacity: GetBdTrackCapacity failed, fallback to sysfs used size");
+            LOGE("GetCapacity: GetBdTrackCapacity failed, fallback to sysfs used size");
             totalSize = 0;
         }
     } else {
@@ -1293,7 +1293,7 @@ bool DiskUtils::IsMtpDeviceInUse(const std::string &diskPath)
 
 int32_t DiskUtils::QueryUsbIsInUse(const std::string &diskPath, bool &isInUse)
 {
-    LOGI("[L3:DiskUtils] QueryUsbIsInUse: >>> ENTER <<< diskPath=%{public}s", diskPath.c_str());
+    LOGW("[L3:DiskUtils] QueryUsbIsInUse: >>> ENTER <<< diskPath=%{public}s", diskPath.c_str());
 
     isInUse = true;
     if (diskPath.empty()) {
@@ -1311,7 +1311,8 @@ int32_t DiskUtils::QueryUsbIsInUse(const std::string &diskPath, bool &isInUse)
     }
     if (IsMtpDeviceInUse(diskPath)) {
         isInUse = true;
-        LOGI("[L3:DiskUtils] QueryUsbIsInUse: <<< EXIT SUCCESS <<< MTP device in use");
+        LOGW("[L3:DiskUtils] QueryUsbIsInUse: <<< EXIT SUCCESS <<< isInUse=%{public}d (MTP device in use)",
+             isInUse);
         return E_OK;
     }
     int fd = open(realPath, O_RDONLY);
@@ -1328,15 +1329,14 @@ int32_t DiskUtils::QueryUsbIsInUse(const std::string &diskPath, bool &isInUse)
     }
 
     if (inUse) {
-        LOGI("[L3:DiskUtils] QueryUsbIsInUse: <<< EXIT SUCCESS <<< inUse=%{public}d", inUse);
         fdsan_close_with_tag(fd, NEW_TAG);
         isInUse = true;
+        LOGW("[L3:DiskUtils] QueryUsbIsInUse: <<< EXIT SUCCESS <<< inUse=%{public}d", inUse);
         return E_OK;
     }
-    LOGI("[L3:DiskUtils] QueryUsbIsInUse: usb not inUse");
-    isInUse = false;
     fdsan_close_with_tag(fd, NEW_TAG);
-    LOGI("[L3:DiskUtils] QueryUsbIsInUse: <<< EXIT SUCCESS <<< not in use");
+    isInUse = false;
+    LOGW("[L3:DiskUtils] QueryUsbIsInUse: <<< EXIT SUCCESS <<< inUse=%{public}d", inUse);
     return E_OK;
 }
 

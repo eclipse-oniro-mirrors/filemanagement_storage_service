@@ -46,6 +46,8 @@ bool DiskManagerLibLoader::EnsureLoaded()
     auto now = std::chrono::steady_clock::now();
     auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - lastAttemptTime_).count();
     if (elapsedMs < RETRY_COOLDOWN_MS) {
+        LOGW("[L2:DiskManagerLibLoader] EnsureLoaded: in cooldown after failed load, elapsedMs=%{public}d",
+             static_cast<int32_t>(elapsedMs));
         return false;
     }
     lastAttemptTime_ = now;
@@ -93,7 +95,7 @@ void DiskManagerLibLoader::Init()
         return;
     }
 
-    LOGI("[L2:DiskManagerLibLoader] Init: disk_mgr_ext loaded on demand");
+    LOGW("[L2:DiskManagerLibLoader] Init: disk_mgr_ext loaded on demand");
 }
 
 void DiskManagerLibLoader::Deinit()

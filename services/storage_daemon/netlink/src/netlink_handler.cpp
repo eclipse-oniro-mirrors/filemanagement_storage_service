@@ -36,7 +36,7 @@ int32_t NetlinkHandler::Start()
 
     int32_t ret = this->StartListener();
     if (ret == E_OK) {
-        LOGI("[L1:NetlinkHandler] Start: <<< EXIT SUCCESS <<<");
+        LOGW("[L1:NetlinkHandler] Start: <<< EXIT SUCCESS <<<");
     } else {
         LOGE("[L1:NetlinkHandler] Start: <<< EXIT FAILED <<< StartListener failed, ret=%{public}d", ret);
     }
@@ -49,7 +49,7 @@ int32_t NetlinkHandler::Stop()
 
     int32_t ret = this->StopListener();
     if (ret == E_OK) {
-        LOGI("[L1:NetlinkHandler] Stop: <<< EXIT SUCCESS <<<");
+        LOGW("[L1:NetlinkHandler] Stop: <<< EXIT SUCCESS <<<");
     } else {
         LOGE("[L1:NetlinkHandler] Stop: <<< EXIT FAILED <<< StopListener failed, ret=%{public}d", ret);
     }
@@ -73,16 +73,20 @@ void NetlinkHandler::OnEvent(char *msg)
     if (strcmp(nlData->GetSubsystem().c_str(), "block") == 0 && nlData.get()->GetParam("DEVTYPE") == "disk") {
         auto matchedDisk = DiskManager::Instance().MatchConfig(nlData.get());
         if (matchedDisk == nullptr) {
-            LOGI("devPath=%{public}s not in whitelist, skip", nlData->GetDevpath().c_str());
+            LOGW("devPath=%{public}s not in whitelist, skip", nlData->GetDevpath().c_str());
             return;
         }
+        LOGW("NetlinkHandler::OnEvent whitelist matched, action=%{public}d, subsystem=%{public}s, devPath=%{public}s",
+             static_cast<int>(nlData->GetAction()), nlData->GetSubsystem().c_str(), nlData->GetDevpath().c_str());
 #ifdef DISK_MANAGER
         int32_t ret = OHOS::DiskManager::DiskManagerClient::GetInstance().OnBlockDiskUevent(convertedMsg);
         if (ret == DISK_MANAGER_SA_IS_UNLOADING) {
             LOGW("DiskManager SA is unloading, retry after 1s");
             sleep(1);
-            OHOS::DiskManager::DiskManagerClient::GetInstance().OnBlockDiskUevent(convertedMsg);
+            ret = OHOS::DiskManager::DiskManagerClient::GetInstance().OnBlockDiskUevent(convertedMsg);
         }
+        LOGW("NetlinkHandler::OnEvent forward uevent, ret=%{public}d, devPath=%{public}s",
+             ret, nlData->GetDevpath().c_str());
 #endif
     }
 }
