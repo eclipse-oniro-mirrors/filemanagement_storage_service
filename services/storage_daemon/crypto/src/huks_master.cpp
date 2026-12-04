@@ -871,7 +871,7 @@ int32_t HuksMaster::EncryptKeyEx(const UserAuth &auth, const KeyBlob &rnd, KeyCo
         LOGE("[L8:HuksMaster] EncryptKeyEx: <<< EXIT FAILED <<< bad shield input, size %{public}d", ctx.shield.size);
         return E_KEY_CTX_ERROR;
     }
-    if (rnd.IsEmpty()) {
+    if (rnd.IsAllZero()) {
         LOGE("[L8:HuksMaster] EncryptKeyEx: <<< EXIT FAILED <<< bad rawKey input, size %{public}d", rnd.size);
         return E_KEY_BLOB_ERROR;
     }

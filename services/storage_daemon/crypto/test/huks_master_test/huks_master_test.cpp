@@ -257,6 +257,62 @@ HWTEST_F(HuksMasterTest, HuksMaster_EncryptKeyEx_001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: HuksMaster_EncryptKeyEx_002
+ * @tc.desc: Verify EncryptKeyEx rejects an allocated-but-all-zero rawKey with E_KEY_BLOB_ERROR.
+ * @tc.type: FUNC
+ * @tc.require: IAUK5E
+ */
+HWTEST_F(HuksMasterTest, HuksMaster_EncryptKeyEx_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "HuksMaster_EncryptKeyEx_002 start";
+    UserAuth auth;
+    KeyBlob rnd;
+    KeyContext ctx;
+
+    std::vector<uint8_t> blobVec{1, 2, 3, 4, 5};
+    ctx.shield.Alloc(blobVec.size());
+    std::copy(blobVec.begin(), blobVec.end(), ctx.shield.data.get());
+
+    rnd.Alloc(blobVec.size());
+    EXPECT_FALSE(rnd.IsEmpty());
+    EXPECT_EQ(HuksMaster::GetInstance().EncryptKeyEx(auth, rnd, ctx), E_KEY_BLOB_ERROR);
+    GTEST_LOG_(INFO) << "HuksMaster_EncryptKeyEx_002 end";
+}
+
+/**
+ * @tc.name: KeyBlob_IsAllZero_001
+ * @tc.desc: Verify the KeyBlob::IsAllZero method.
+ * @tc.type: FUNC
+ * @tc.require: IAUK5E
+ */
+HWTEST_F(HuksMasterTest, KeyBlob_IsAllZero_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "KeyBlob_IsAllZero_001 start";
+    KeyBlob empty;
+    EXPECT_TRUE(empty.IsEmpty());
+    EXPECT_TRUE(empty.IsAllZero());
+
+    std::vector<uint8_t> nonZeroVec{1, 2, 3, 4, 5};
+    KeyBlob nonZero(nonZeroVec);
+    EXPECT_FALSE(nonZero.IsEmpty());
+    EXPECT_FALSE(nonZero.IsAllZero());
+
+    KeyBlob allZero(8);
+    EXPECT_FALSE(allZero.IsEmpty());
+    EXPECT_TRUE(allZero.IsAllZero());
+
+    std::vector<uint8_t> mixedVec{0, 0, 0, 1, 0};
+    KeyBlob mixed(mixedVec);
+    EXPECT_FALSE(mixed.IsEmpty());
+    EXPECT_FALSE(mixed.IsAllZero());
+
+    KeyBlob singleZero(1);
+    EXPECT_FALSE(singleZero.IsEmpty());
+    EXPECT_TRUE(singleZero.IsAllZero());
+    GTEST_LOG_(INFO) << "KeyBlob_IsAllZero_001 end";
+}
+
+/**
  * @tc.name: HuksMaster_EncryptKey_001
  * @tc.desc: Verify the EncryptKey.
  * @tc.type: FUNC
