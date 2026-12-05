@@ -22,7 +22,7 @@
 #include <unistd.h>
 #include <cstdarg>
 #include <cerrno>
-#include <cstring>
+#include <algorithm>
 #include <dlfcn.h>
 #include <fstream>
 #include <filesystem>
@@ -45,11 +45,15 @@ extern "C" errno_t memset_s(void *dest, size_t destMax, int value, size_t count)
     if (g_memsetRet != 0) {
         return g_memsetRet;
     }
-    (void)memset(dest, value, count);
+    std::fill_n(static_cast<unsigned char *>(dest), count, static_cast<unsigned char>(value));
     return 0;
 }
 
-extern "C" long syscall(long number, ...)
+// The asm label keeps the emitted symbol name "syscall" so it interposes the libc symbol,
+// while the identifier follows the CamelCase naming rule.
+extern "C" long SyscallStub(long number, ...) asm("syscall");
+
+extern "C" long SyscallStub(long number, ...)
 {
     if (number != SYS_statx) {
         errno = ENOSYS;
