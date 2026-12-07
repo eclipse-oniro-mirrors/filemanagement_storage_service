@@ -170,7 +170,7 @@ bool UsbEventSubscriber::CheckMtpInterface(const cJSON* iface)
             cJSON* endpoints = cJSON_GetObjectItemCaseSensitive(iface, "endpoints");
             int epCount = (endpoints != nullptr && cJSON_IsArray(endpoints)) ? cJSON_GetArraySize(endpoints) : 0;
             if (epCount < MTP_MIN_ENDPOINT_COUNT) {
-                LOGD("[L2:UsbEventSubscriber] CheckMtpInterface: class=%{public}d matched but endpoint "
+                LOGE("[L2:UsbEventSubscriber] CheckMtpInterface: class=%{public}d matched but endpoint "
                     "count=%{public}d < %{public}d, not MTP interface", ifaceClazz, epCount, MTP_MIN_ENDPOINT_COUNT);
                 return false;
             }
