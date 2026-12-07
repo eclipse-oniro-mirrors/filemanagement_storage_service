@@ -1150,7 +1150,7 @@ static bool IsPathMountedByStatx(const std::string &path)
         return false;
     }
     if ((stx.stx_attributes & STATX_ATTR_MOUNT_ROOT) == 0) {
-        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< path is not mounted, "
+        LOGD("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT SUCCESS <<< path is not mounted, "
             "attributes=%{public}" PRIu64, static_cast<uint64_t>(stx.stx_attributes));
         return false;
     }
