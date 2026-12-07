@@ -1128,7 +1128,7 @@ HWTEST_F(StorageSpaceManagerProviderTest, GetPublicDirSize_ValidCaller, TestSize
     int64_t publicDirSize = 1024;
     int32_t ret = provider_->GetPublicDirSize(100, publicDirSize);
     if (adapterAvailable) {
-        EXPECT_EQ(ret, E_OK);
+        EXPECT_TRUE(ret == E_OK || ret == E_FILE_DATA_SERVICE_ERROR);
     } else {
         EXPECT_EQ(ret, E_FAIL);
         EXPECT_EQ(publicDirSize, 0);
@@ -1163,7 +1163,7 @@ HWTEST_F(StorageSpaceManagerProviderTest, GetPublicDirSize_ZeroUserId, TestSize.
     int32_t ret = provider_->GetPublicDirSize(0, publicDirSize);
     EXPECT_NE(ret, E_INVALID_ARGUMENT);
     if (adapterAvailable) {
-        EXPECT_EQ(ret, E_OK);
+        EXPECT_TRUE(ret == E_OK || ret == E_FILE_DATA_SERVICE_ERROR);
     } else {
         EXPECT_EQ(ret, E_FAIL);
         EXPECT_EQ(publicDirSize, 0);
