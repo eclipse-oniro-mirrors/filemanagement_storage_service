@@ -32,6 +32,7 @@ constexpr int USB_CLASS_IMAGE = 6;
 constexpr int USB_CLASS_PRINTER = 0x07;
 constexpr int USB_CLASS_MISCELLANEOUS = 0xEF;
 constexpr int USB_CLASS_VENDOR_SPEC = 255;
+constexpr int MTP_MIN_ENDPOINT_COUNT = 3;
 std::atomic<bool> UsbEventSubscriber::isPtp_ = true;
 
 bool UsbEventSubscriber::IsPossibleMtpDeviceClass(uint8_t deviceClass)
@@ -166,6 +167,13 @@ bool UsbEventSubscriber::CheckMtpInterface(const cJSON* iface)
     if (clazz != nullptr && cJSON_IsNumber(clazz) && clazz->valueint) {
         const int ifaceClazz = clazz->valueint;
         if (ifaceClazz == USB_CLASS_IMAGE || ifaceClazz == USB_CLASS_VENDOR_SPEC) {
+            cJSON* endpoints = cJSON_GetObjectItemCaseSensitive(iface, "endpoints");
+            int epCount = (endpoints != nullptr && cJSON_IsArray(endpoints)) ? cJSON_GetArraySize(endpoints) : 0;
+            if (epCount < MTP_MIN_ENDPOINT_COUNT) {
+                LOGE("[L2:UsbEventSubscriber] CheckMtpInterface: class=%{public}d matched but endpoint "
+                    "count=%{public}d < %{public}d, not MTP interface", ifaceClazz, epCount, MTP_MIN_ENDPOINT_COUNT);
+                return false;
+            }
             LOGD("[L2:UsbEventSubscriber] CheckMtpInterface: <<< EXIT SUCCESS <<< MTP interface found by class");
             return true;
         }

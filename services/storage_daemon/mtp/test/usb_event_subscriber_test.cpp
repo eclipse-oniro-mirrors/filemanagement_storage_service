@@ -85,5 +85,110 @@ HWTEST_F(UsbEventSubscriberTest, ShouldHandleMtpDevice_Whitelist_001, TestSize.L
     // libmtp unavailable in UT env, GetDeviceType downgrades to UNKNOWN.
     EXPECT_EQ(deviceType, DeviceType::UNKNOWN);
 }
+
+/**
+ * @tc.name: CheckMtpInterface_ImageClass_EnoughEndpoints_001
+ * @tc.desc: Still Image class (0x06) with >=3 endpoints is MTP interface.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UsbEventSubscriberTest, CheckMtpInterface_ImageClass_EnoughEndpoints_001, TestSize.Level1)
+{
+    cJSON* iface = cJSON_CreateObject();
+    ASSERT_NE(iface, nullptr);
+    cJSON_AddNumberToObject(iface, "clazz", 0x06);  // USB_CLASS_IMAGE
+    cJSON* endpoints = cJSON_CreateArray();
+    for (int i = 0; i < 3; i++) {  // MTP_MIN_ENDPOINT_COUNT
+        cJSON_AddItemToArray(endpoints, cJSON_CreateNumber(i));
+    }
+    cJSON_AddItemToObject(iface, "endpoints", endpoints);
+    EXPECT_TRUE(UsbEventSubscriber::CheckMtpInterface(iface));
+    cJSON_Delete(iface);
+}
+
+/**
+ * @tc.name: CheckMtpInterface_ImageClass_InsufficientEndpoints_001
+ * @tc.desc: Still Image class (0x06) with <3 endpoints is not MTP interface.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UsbEventSubscriberTest, CheckMtpInterface_ImageClass_InsufficientEndpoints_001, TestSize.Level1)
+{
+    cJSON* iface = cJSON_CreateObject();
+    ASSERT_NE(iface, nullptr);
+    cJSON_AddNumberToObject(iface, "clazz", 0x06);  // USB_CLASS_IMAGE
+    cJSON* endpoints = cJSON_CreateArray();
+    for (int i = 0; i < 2; i++) {
+        cJSON_AddItemToArray(endpoints, cJSON_CreateNumber(i));
+    }
+    cJSON_AddItemToObject(iface, "endpoints", endpoints);
+    EXPECT_FALSE(UsbEventSubscriber::CheckMtpInterface(iface));
+    cJSON_Delete(iface);
+}
+
+/**
+ * @tc.name: CheckMtpInterface_VendorClass_EnoughEndpoints_001
+ * @tc.desc: Vendor-specific class (0xFF) with >=3 endpoints is MTP interface.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UsbEventSubscriberTest, CheckMtpInterface_VendorClass_EnoughEndpoints_001, TestSize.Level1)
+{
+    cJSON* iface = cJSON_CreateObject();
+    ASSERT_NE(iface, nullptr);
+    cJSON_AddNumberToObject(iface, "clazz", 0xFF);  // USB_CLASS_VENDOR_SPEC
+    cJSON* endpoints = cJSON_CreateArray();
+    for (int i = 0; i < 3; i++) {  // MTP_MIN_ENDPOINT_COUNT
+        cJSON_AddItemToArray(endpoints, cJSON_CreateNumber(i));
+    }
+    cJSON_AddItemToObject(iface, "endpoints", endpoints);
+    EXPECT_TRUE(UsbEventSubscriber::CheckMtpInterface(iface));
+    cJSON_Delete(iface);
+}
+
+/**
+ * @tc.name: CheckMtpInterface_VendorClass_InsufficientEndpoints_001
+ * @tc.desc: Vendor-specific class (0xFF) with <3 endpoints is not MTP interface.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UsbEventSubscriberTest, CheckMtpInterface_VendorClass_InsufficientEndpoints_001, TestSize.Level1)
+{
+    cJSON* iface = cJSON_CreateObject();
+    ASSERT_NE(iface, nullptr);
+    cJSON_AddNumberToObject(iface, "clazz", 0xFF);  // USB_CLASS_VENDOR_SPEC
+    cJSON* endpoints = cJSON_CreateArray();
+    for (int i = 0; i < 2; i++) {
+        cJSON_AddItemToArray(endpoints, cJSON_CreateNumber(i));
+    }
+    cJSON_AddItemToObject(iface, "endpoints", endpoints);
+    EXPECT_FALSE(UsbEventSubscriber::CheckMtpInterface(iface));
+    cJSON_Delete(iface);
+}
+
+/**
+ * @tc.name: CheckMtpInterface_MissingEndpoints_001
+ * @tc.desc: Matched class but endpoints field missing is not MTP interface.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UsbEventSubscriberTest, CheckMtpInterface_MissingEndpoints_001, TestSize.Level1)
+{
+    cJSON* iface = cJSON_CreateObject();
+    ASSERT_NE(iface, nullptr);
+    cJSON_AddNumberToObject(iface, "clazz", 0x06);  // USB_CLASS_IMAGE, no "endpoints" field
+    EXPECT_FALSE(UsbEventSubscriber::CheckMtpInterface(iface));
+    cJSON_Delete(iface);
+}
+
+/**
+ * @tc.name: CheckMtpInterface_EndpointsNotArray_001
+ * @tc.desc: Matched class but endpoints is not an array is not MTP interface.
+ * @tc.type: FUNC
+ */
+HWTEST_F(UsbEventSubscriberTest, CheckMtpInterface_EndpointsNotArray_001, TestSize.Level1)
+{
+    cJSON* iface = cJSON_CreateObject();
+    ASSERT_NE(iface, nullptr);
+    cJSON_AddNumberToObject(iface, "clazz", 0x06);  // USB_CLASS_IMAGE
+    cJSON_AddNumberToObject(iface, "endpoints", 3);  // number, not array
+    EXPECT_FALSE(UsbEventSubscriber::CheckMtpInterface(iface));
+    cJSON_Delete(iface);
+}
 } // namespace StorageDaemon
 } // namespace OHOS
