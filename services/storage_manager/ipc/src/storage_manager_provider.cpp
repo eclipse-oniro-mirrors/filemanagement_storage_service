@@ -15,6 +15,7 @@
 
 #include <sys/resource.h>
 #include <sys/syscall.h>
+#include <cinttypes>
 #include <climits>
 #include <cstdlib>
 #include <map>
@@ -160,10 +161,10 @@ void StorageManagerProvider::OnStart()
     LOGI("StorageManager::OnStart Begin");
     int32_t ret = StorageManagerScan::GetInstance().LoadScanResultFromFile();
     if (ret == E_OK) {
-        LOGI("StorageManagerProvider::OnStart LoadScanResultFromFile success, root=%{public}lld,"
-        " system=%{public}lld",
-            static_cast<long long>(StorageManagerScan::GetInstance().GetRootSize()),
-            static_cast<long long>(StorageManagerScan::GetInstance().GetSystemSize()));
+        LOGI("StorageManagerProvider::OnStart LoadScanResultFromFile success, root=%{public}" PRId64 ","
+        " system=%{public}" PRId64,
+            StorageManagerScan::GetInstance().GetRootSize(),
+            StorageManagerScan::GetInstance().GetSystemSize());
     }
     bool res = SystemAbility::Publish(this);
     AddSystemAbilityListener(COMMON_EVENT_SERVICE_ID);
