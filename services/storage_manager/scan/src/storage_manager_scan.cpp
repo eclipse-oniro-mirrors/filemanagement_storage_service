@@ -99,7 +99,12 @@ StorageManagerScan::~StorageManagerScan()
     LOGI("StorageManagerScan Destructor.");
     stopScanFlag_.store(true);
     if (scanWorkerThread_.joinable()) {
-        scanWorkerThread_.join();
+        if (isScanRunning_.load(std::memory_order_acquire)) {
+            LOGW("Scan worker thread still running, detach to avoid blocking destructor");
+            scanWorkerThread_.detach();
+        } else {
+            scanWorkerThread_.join();
+        }
     }
     std::unique_lock<std::mutex> lock(eventMutex_);
     if ((scanEventHandler_ != nullptr) && (scanEventHandler_->GetEventRunner() != nullptr)) {

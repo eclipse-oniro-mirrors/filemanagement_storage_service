@@ -115,12 +115,16 @@ void StorageMonitorService::StartStorageMonitorTask()
     std::unique_lock<std::mutex> lock(eventMutex_);
     if (eventHandler_ == nullptr) {
         if (eventThread_.joinable()) {
+            lock.unlock();
             eventThread_.join();
+            lock.lock();
         }
-        eventThread_ = std::thread(&StorageMonitorService::StartEventHandler, this);
-        eventCon_.wait_for(lock, std::chrono::milliseconds(WAIT_THREAD_TIMEOUT_MS), [this] {
-            return eventHandler_ != nullptr;
-        });
+        if (eventHandler_ == nullptr) {
+            eventThread_ = std::thread(&StorageMonitorService::StartEventHandler, this);
+            eventCon_.wait_for(lock, std::chrono::milliseconds(WAIT_THREAD_TIMEOUT_MS), [this] {
+                return eventHandler_ != nullptr;
+            });
+        }
     }
 
     auto executeFunc = [this] { Execute(); };
