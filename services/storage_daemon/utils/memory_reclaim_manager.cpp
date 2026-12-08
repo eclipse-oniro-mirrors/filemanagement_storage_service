@@ -17,6 +17,7 @@
 #include "parameters.h"
 #include "storage_service_log.h"
 
+#include <atomic>
 #include <cstdio>
 #include <chrono>
 #include <fcntl.h>
@@ -32,15 +33,26 @@ constexpr const char *KERNEL_PARAM_KEY = "ohos.boot.kernel";
 constexpr const char *KERNEL_TYPE_HM = "hongmeng";
 constexpr uint64_t NEW_TAG_LOG = static_cast<uint64_t>(LOG_DOMAIN) << 32 | FDSAN_TAG_A;
 
-void MemoryReclaimManager::ScheduleReclaimCurrentProcess(uint32_t delaySeconds)
+std::atomic<bool> MemoryReclaimManager::reclaimInFlight_ { false };
+
+bool MemoryReclaimManager::ScheduleReclaimCurrentProcess(uint32_t delaySeconds)
 {
+    bool expected = false;
+    if (!reclaimInFlight_.compare_exchange_strong(expected, true)) {
+        LOGI("Skip schedule reclaim: previous reclaim task still in flight");
+        return false;
+    }
+
     int32_t pid = getpid();
     LOGI("Schedule reclaim process (PID:%{public}d) after %{public}u seconds", pid, delaySeconds);
 
     std::thread([pid, delaySeconds]() {
         std::this_thread::sleep_for(std::chrono::seconds(delaySeconds));
         ExecuteReclaim(pid);
+        reclaimInFlight_.store(false);
     }).detach();
+
+    return true;
 }
 
 bool MemoryReclaimManager::IsHarmonyKernel()
