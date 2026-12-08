@@ -29,6 +29,7 @@ public:
     void RemoveFile(const std::string &path);
     const MtpFsTypeTmpFile *GetFile(const std::string &path) const;
     std::string MakeTmpPath(const std::string &pathDevice) const;
+    bool GetTmpPath(const std::string &path, std::string &tmpPath) const;
 
 private:
     std::string tmpDir_;

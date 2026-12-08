@@ -98,3 +98,14 @@ bool MtpFsTmpFilesPool::RemoveTmpDir()
     }
     return false;
 }
+
+bool MtpFsTmpFilesPool::GetTmpPath(const std::string &path, std::string &tmpPath) const
+{
+    std::lock_guard<std::mutex> lock(setMutex_);
+    auto it = std::find(tmpFilePool_.begin(), tmpFilePool_.end(), path);
+    if (it == tmpFilePool_.end()) {
+        return false;
+    }
+    tmpPath = it->PathTmp();
+    return true;
+}
