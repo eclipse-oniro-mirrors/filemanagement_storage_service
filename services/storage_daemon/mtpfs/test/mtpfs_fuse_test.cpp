@@ -1106,8 +1106,8 @@ HWTEST_F(MtpfsFuseTest, MtpfsFuseTest_EnqueueEvent_001, TestSize.Level1)
     instance.StartEventWorker();
     EXPECT_TRUE(instance.eventWorkerRunning_.load());
 
-    instance.HandleRemove(200);
-    instance.HandleObjectInfoChanged(300);
+    instance.HandleRemove(0);
+    instance.HandleObjectInfoChanged(1);
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
     size_t queueSize = 0;
