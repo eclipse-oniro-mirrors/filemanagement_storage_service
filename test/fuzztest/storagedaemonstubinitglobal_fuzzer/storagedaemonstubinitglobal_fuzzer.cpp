@@ -70,7 +70,7 @@ bool StorageDaemonUMountFileMgrFuseFuzzTest(sptr<StorageDaemon::StorageDaemonPro
 
     FuzzedDataProvider provider(data, size);
     string str = provider.ConsumeRandomLengthString();
-    u16string path(reinterpret_cast<const char16_t*>(str.c_str()), str.size());
+    u16string path(str.begin(), str.end());
 
     datas.WriteInterfaceToken(StorageDaemon::StorageDaemonStub::GetDescriptor());
     int32_t userId = provider.ConsumeIntegral<int32_t>();
@@ -92,7 +92,7 @@ bool StorageDaemonUMountDisShareFileFuzzTest(sptr<StorageDaemon::StorageDaemonPr
 
     FuzzedDataProvider provider(data, size);
     string str = provider.ConsumeRandomLengthString();
-    u16string networkId(reinterpret_cast<const char16_t*>(str.c_str()), str.size());
+    u16string networkId(str.begin(), str.end());
 
     datas.WriteInterfaceToken(StorageDaemon::StorageDaemonStub::GetDescriptor());
     int32_t userId = provider.ConsumeIntegral<int32_t>();
