@@ -33,10 +33,10 @@ bool StorageDaemonCreateIsoImageFuzzTest(sptr<StorageDaemon::StorageDaemonProvid
     string filePathStr = provider.ConsumeRandomLengthString();
     string fsTypeStr = provider.ConsumeRandomLengthString();
     string mountPathStr = provider.ConsumeRandomLengthString();
-    u16string devPath(reinterpret_cast<const char16_t*>(devPathStr.c_str()), devPathStr.size());
-    u16string filePath(reinterpret_cast<const char16_t*>(filePathStr.c_str()), filePathStr.size());
-    u16string fsType(reinterpret_cast<const char16_t*>(fsTypeStr.c_str()), fsTypeStr.size());
-    u16string mountPath(reinterpret_cast<const char16_t*>(mountPathStr.c_str()), mountPathStr.size());
+    u16string devPath(devPathStr.begin(), devPathStr.end());
+    u16string filePath(filePathStr.begin(), filePathStr.end());
+    u16string fsType(fsTypeStr.begin(), fsTypeStr.end());
+    u16string mountPath(mountPathStr.begin(), mountPathStr.end());
 
     datas.WriteInterfaceToken(StorageDaemon::StorageDaemonStub::GetDescriptor());
     datas.WriteString16(devPath);
@@ -61,9 +61,9 @@ bool StorageDaemonBurnFuzzTest(sptr<StorageDaemon::StorageDaemonProvider>& daemo
     string devPathStr = provider.ConsumeRandomLengthString();
     string burnOptionsStr = provider.ConsumeRandomLengthString();
     string fsTypeStr = provider.ConsumeRandomLengthString();
-    u16string devPath(reinterpret_cast<const char16_t*>(devPathStr.c_str()), devPathStr.size());
-    u16string burnOptions(reinterpret_cast<const char16_t*>(burnOptionsStr.c_str()), burnOptionsStr.size());
-    u16string fsType(reinterpret_cast<const char16_t*>(fsTypeStr.c_str()), fsTypeStr.size());
+    u16string devPath(devPathStr.begin(), devPathStr.end());
+    u16string burnOptions(burnOptionsStr.begin(), burnOptionsStr.end());
+    u16string fsType(fsTypeStr.begin(), fsTypeStr.end());
 
     datas.WriteInterfaceToken(StorageDaemon::StorageDaemonStub::GetDescriptor());
     datas.WriteString16(devPath);
@@ -85,7 +85,7 @@ bool StorageDaemonGetVolumeOpProcessFuzzTest(sptr<StorageDaemon::StorageDaemonPr
 
     FuzzedDataProvider provider(data, size);
     string str = provider.ConsumeRandomLengthString();
-    u16string volumeId(reinterpret_cast<const char16_t*>(str.c_str()), str.size());
+    u16string volumeId(str.begin(), str.end());
 
     datas.WriteInterfaceToken(StorageDaemon::StorageDaemonStub::GetDescriptor());
     datas.WriteString16(volumeId);
@@ -109,7 +109,7 @@ bool StorageDaemonVerifyBurnDataFuzzTest(sptr<StorageDaemon::StorageDaemonProvid
 
     FuzzedDataProvider provider(data, size);
     string str = provider.ConsumeRandomLengthString();
-    u16string devPath(reinterpret_cast<const char16_t*>(str.c_str()), str.size());
+    u16string devPath(str.begin(), str.end());
     int32_t verType = provider.ConsumeIntegral<int32_t>();
 
     datas.WriteInterfaceToken(StorageDaemon::StorageDaemonStub::GetDescriptor());
