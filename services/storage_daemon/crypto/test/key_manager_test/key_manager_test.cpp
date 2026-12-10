@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2025 Huawei Device Co., Ltd.
+ * Copyright (C) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -3128,5 +3128,81 @@ HWTEST_F(KeyManagerTest, KeyManager_RollbackVersion_SaveStringToFileSyncFail, Te
     OHOS::ForceRemoveDirectory(testPath);
 
     GTEST_LOG_(INFO) << "KeyManager_RollbackVersion_SaveStringToFileSyncFail end";
+}
+
+/**
+ * @tc.name: KeyManager_DecryptEl5UserKey_001
+ * @tc.desc: Verify DecryptEl5UserKey normal path (UECE supported, UnlockUece returns E_OK).
+ * @tc.type: FUNC
+ */
+HWTEST_F(KeyManagerTest, KeyManager_DecryptEl5UserKey_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "KeyManager_DecryptEl5UserKey_001 Start";
+    uint32_t userId = 100;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+    std::ofstream file(UECE_PATH);
+    EXPECT_TRUE(KeyManager::GetInstance().IsUeceSupport());
+    EXPECT_EQ(KeyManager::GetInstance().DecryptEl5UserKey(userId, token, secret), E_OK);
+    EXPECT_TRUE(OHOS::RemoveFile(UECE_PATH));
+    GTEST_LOG_(INFO) << "KeyManager_DecryptEl5UserKey_001 end";
+}
+
+/**
+ * @tc.name: KeyManager_DecryptEl5UserKey_002
+ * @tc.desc: Verify DecryptEl5UserKey returns -ENOTSUP when UECE not supported.
+ * @tc.type: FUNC
+ */
+HWTEST_F(KeyManagerTest, KeyManager_DecryptEl5UserKey_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "KeyManager_DecryptEl5UserKey_002 Start";
+    uint32_t userId = 100;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+    EXPECT_TRUE(OHOS::RemoveFile(UECE_PATH));
+    EXPECT_FALSE(KeyManager::GetInstance().IsUeceSupport());
+    EXPECT_EQ(KeyManager::GetInstance().DecryptEl5UserKey(userId, token, secret), -ENOTSUP);
+    GTEST_LOG_(INFO) << "KeyManager_DecryptEl5UserKey_002 end";
+}
+
+/**
+ * @tc.name: KeyManager_DecryptEl5UserKey_003
+ * @tc.desc: Verify DecryptEl5UserKey transparently passes through UnlockUece error.
+ * @tc.type: FUNC
+ */
+HWTEST_F(KeyManagerTest, KeyManager_DecryptEl5UserKey_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "KeyManager_DecryptEl5UserKey_003 Start";
+    uint32_t userId = 101;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+    std::ofstream file(UECE_PATH);
+    EXPECT_TRUE(KeyManager::GetInstance().IsUeceSupport());
+    auto el5Key = std::make_shared<FscryptKeyV2>("/data/test_el5_decrypt");
+    KeyManager::GetInstance().SaveUserElKey(userId, EL5_KEY, el5Key);
+    EXPECT_CALL(*fscryptKeyMock_, DecryptClassE(_, _, _, _, _)).WillOnce(Return(E_LOAD_KEY_BLOB_ERROR));
+    EXPECT_EQ(KeyManager::GetInstance().DecryptEl5UserKey(userId, token, secret), E_LOAD_KEY_BLOB_ERROR);
+    KeyManager::GetInstance().DeleteElKey(userId, EL5_KEY);
+    EXPECT_TRUE(OHOS::RemoveFile(UECE_PATH));
+    GTEST_LOG_(INFO) << "KeyManager_DecryptEl5UserKey_003 end";
+}
+
+/**
+ * @tc.name: KeyManager_DecryptEl5UserKey_004
+ * @tc.desc: Verify DecryptEl5UserKey is idempotent (calling twice returns E_OK both times).
+ * @tc.type: FUNC
+ */
+HWTEST_F(KeyManagerTest, KeyManager_DecryptEl5UserKey_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "KeyManager_DecryptEl5UserKey_004 Start";
+    uint32_t userId = 102;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+    std::ofstream file(UECE_PATH);
+    EXPECT_TRUE(KeyManager::GetInstance().IsUeceSupport());
+    EXPECT_EQ(KeyManager::GetInstance().DecryptEl5UserKey(userId, token, secret), E_OK);
+    EXPECT_EQ(KeyManager::GetInstance().DecryptEl5UserKey(userId, token, secret), E_OK);
+    EXPECT_TRUE(OHOS::RemoveFile(UECE_PATH));
+    GTEST_LOG_(INFO) << "KeyManager_DecryptEl5UserKey_004 end";
 }
 }

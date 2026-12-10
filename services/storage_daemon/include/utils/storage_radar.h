@@ -100,6 +100,7 @@ enum class BizStage : int32_t {
     BIZ_STAGE_MTPFS_MTP_DEVICE = 71,
 
     BIZ_STAGE_NOT_PERMISSION = 81,
+    BIZ_STAGE_DECRYPT_EL5_USER_KEY = 91,
 };
 
 struct RadarParameter {

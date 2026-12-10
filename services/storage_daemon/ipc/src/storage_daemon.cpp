@@ -1603,6 +1603,37 @@ int32_t StorageDaemon::UnlockUserScreen(uint32_t userId,
 #endif
 }
 
+int32_t StorageDaemon::DecryptEl5UserKey(uint32_t userId,
+                                         const std::vector<uint8_t> &token,
+                                         const std::vector<uint8_t> &secret)
+{
+    LOGD("[L1:StorageDaemon] DecryptEl5UserKey: >>> ENTER <<< userId=%{public}u", userId);
+#ifdef USER_CRYPTO_MANAGER
+    (void)SetPriority();
+    int32_t ret = KeyManager::GetInstance().DecryptEl5UserKey(userId, token, secret);
+    if (ret != E_OK) {
+        LOGE("[L1:StorageDaemon] DecryptEl5UserKey: <<< EXIT FAILED <<< userId=%{public}u, ret=%{public}d",
+             userId, ret);
+        RadarParameter parameterRes = {
+            .orgPkg = DEFAULT_ORGPKGNAME,
+            .userId = userId,
+            .funcName = "DecryptEl5UserKey",
+            .bizScene = BizScene::USER_KEY_ENCRYPTION,
+            .bizStage = BizStage::BIZ_STAGE_DECRYPT_EL5_USER_KEY,
+            .keyElxLevel = "EL5",
+            .errorCode = ret
+        };
+        StorageRadar::GetInstance().RecordFunctionResult(parameterRes);
+    } else {
+        LOGD("[L1:StorageDaemon] DecryptEl5UserKey: <<< EXIT SUCCESS <<< userId=%{public}u", userId);
+    }
+    return ret;
+#else
+    LOGD("[L1:StorageDaemon] DecryptEl5UserKey: <<< EXIT SUCCESS <<< not supported");
+    return E_OK;
+#endif
+}
+
 int32_t StorageDaemon::GetLockScreenStatus(uint32_t userId, bool &lockScreenStatus)
 {
     LOGD("[L1:StorageDaemon] GetLockScreenStatus: >>> ENTER <<< userId=%{public}u", userId);

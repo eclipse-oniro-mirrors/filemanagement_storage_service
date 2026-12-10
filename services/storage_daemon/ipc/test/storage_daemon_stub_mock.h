@@ -136,6 +136,7 @@ public:
     MOCK_METHOD5(GetBurnFileList, int32_t(const std::string &, int32_t, int32_t, std::vector<std::string> &, bool &));
     MOCK_METHOD2(GetDiskPowerCycleCount, int32_t(const std::string &, uint64_t &));
     MOCK_METHOD2(GetDiskPowerOnHours, int32_t(const std::string &, uint64_t &));
+    MOCK_METHOD3(DecryptEl5UserKey, int32_t(uint32_t, const std::vector<uint8_t> &, const std::vector<uint8_t> &));
 };
 }  // namespace StorageDaemon
 }  // namespace OHOS

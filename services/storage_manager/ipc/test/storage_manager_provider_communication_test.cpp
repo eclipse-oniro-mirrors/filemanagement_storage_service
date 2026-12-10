@@ -24,6 +24,7 @@
 #include "ipc_skeleton.h"
 #include "message_parcel.h"
 #include "storage_manager_provider.h"
+#include "storage_service_constant.h"
 #include "storage_service_errno.h"
 #include "test/common/help_utils.h"
 #include "mock/uece_activation_callback_mock.h"
@@ -1289,6 +1290,77 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_UMountUdmfClipFu
     auto ret = storageManagerProviderTest_->UMountUdmfClipFuse(userId, path);
     EXPECT_EQ(ret, E_PERMISSION_DENIED);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_UMountUdmfClipFuse_006 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_DecryptEl5UserKey_001
+ * @tc.desc: Verify DecryptEl5UserKey returns E_PERMISSION_DENIED without permission.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_DecryptEl5UserKey_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_001 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    g_verifyAccessToken = -1;
+    uint32_t userId = 100;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+#else
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_001 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_DecryptEl5UserKey_002
+ * @tc.desc: Verify DecryptEl5UserKey with permission granted and valid userId (forwarding path).
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_DecryptEl5UserKey_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_002 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    g_verifyAccessToken = 0;
+    uint32_t userId = 100;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_NE(ret, E_PERMISSION_DENIED);
+#else
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    g_verifyAccessToken = 0;
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_002 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_DecryptEl5UserKey_003
+ * @tc.desc: Verify DecryptEl5UserKey returns E_USERID_RANGE with permission granted and invalid userId.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_DecryptEl5UserKey_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_003 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    g_verifyAccessToken = 0;
+    uint32_t userId = StorageService::START_USER_ID - 1;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_USERID_RANGE);
+#else
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    g_verifyAccessToken = 0;
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_003 end";
 }
 }
 }

@@ -49,6 +49,8 @@ public:
     int32_t SetDirEncryptionPolicy(uint32_t userId, const std::string &dirPath, uint32_t type) override;
     int32_t SetDirEncryptionPolicyWithKeyDesc(const std::string &dirPath, uint32_t level,
                                                const std::string &keyDesc) override;
+    int32_t DecryptEl5UserKey(uint32_t userId, const std::vector<uint8_t> &token,
+                              const std::vector<uint8_t> &secret) override;
     int32_t EraseAllUserEncryptedKeys() override;
     int32_t UpdateUserAuth(uint32_t userId, uint64_t secureUid,
                            const std::vector<uint8_t> &token,

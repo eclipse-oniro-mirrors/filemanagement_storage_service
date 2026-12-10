@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 Huawei Device Co., Ltd.
+ * Copyright (C) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -70,6 +70,8 @@ public:
     virtual int UpdateUseAuthWithRecoveryKey(const std::vector<uint8_t> &authToken,
         const std::vector<uint8_t> &newSecret, uint64_t secureUid, uint32_t userId,
         const std::vector<std::vector<uint8_t>> &plainText) = 0;
+    virtual int32_t DecryptEl5UserKey(uint32_t userId, const std::vector<uint8_t> &token,
+        const std::vector<uint8_t> &secret) = 0;
 #ifdef EL5_FILEKEY_MANAGER
     virtual int UnregisterUeceActivationCallback() = 0;
     virtual int RegisterUeceActivationCallback(const sptr<StorageManager::IUeceActivationCallback> &ueceCallback) = 0;
@@ -120,6 +122,8 @@ public:
     MOCK_METHOD(int32_t, ResetSecretWithRecoveryKey, (uint32_t, uint32_t, const std::vector<uint8_t> &));
     MOCK_METHOD(int, UpdateUseAuthWithRecoveryKey, (const std::vector<uint8_t> &, const std::vector<uint8_t> &,
         uint64_t, uint32_t, const std::vector<std::vector<uint8_t>> &));
+    MOCK_METHOD(int32_t, DecryptEl5UserKey, (uint32_t, const std::vector<uint8_t> &,
+        const std::vector<uint8_t> &));
 };
 }
 }

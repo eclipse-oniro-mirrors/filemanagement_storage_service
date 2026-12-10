@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2025 Huawei Device Co., Ltd.
+ * Copyright (C) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -396,6 +396,15 @@ int KeyManager::UpdateKeyContextByKeyType(uint32_t userId, KeyType keyType)
         return E_OK;
     }
     return KeyManagerMock::iKeyManagerMock_->UpdateKeyContextByKeyType(userId, keyType);
+}
+
+int32_t KeyManager::DecryptEl5UserKey(uint32_t userId, const std::vector<uint8_t> &token,
+    const std::vector<uint8_t> &secret)
+{
+    if (KeyManagerMock::iKeyManagerMock_ == nullptr) {
+        return E_OK;
+    }
+    return KeyManagerMock::iKeyManagerMock_->DecryptEl5UserKey(userId, token, secret);
 }
 } // namespace StorageDaemon
 } // namespace OHOS

@@ -1137,6 +1137,64 @@ int32_t StorageDaemonProvider::UnlockUserScreen(uint32_t userId,
     return ret;
 }
 
+int32_t StorageDaemonProvider::DecryptEl5UserKey(uint32_t userId,
+                                                 const std::vector<uint8_t> &token,
+                                                 const std::vector<uint8_t> &secret)
+{
+#ifdef USER_CRYPTO_MANAGER
+    std::string message = "DecryptEl5UserKey Begin userId: " + std::to_string(userId)
+        + " token size: " + std::to_string(token.size()) + " secret size: " + std::to_string(secret.size());
+    HiAudit::GetInstance().WriteStart("DecryptEl5UserKey", message);
+    LOGW("[L1:StorageDaemonProvider] DecryptEl5UserKey: >>> ENTER <<< userId=%{public}u, tokenEmpty=%{public}d,"
+        "secretEmpty=%{public}d", userId, token.empty(), secret.empty());
+    auto appUid = IPCSkeleton::GetCallingAppUid();
+    if (appUid != STORAGE_MANAGER_UID) {
+        LOGE("[L1:StorageDaemonProvider] DecryptEl5UserKey: <<< EXIT FAILED <<< uid=%{public}d is invalid", appUid);
+        return E_PERMISSION_DENIED;
+    }
+    if (token.empty()) {
+        LOGE("[L1:StorageDaemonProvider] DecryptEl5UserKey: <<< EXIT FAILED <<< token is empty");
+        return E_PARAMS_INVALID;
+    }
+    if (CheckUserIdRange(userId) != E_OK) {
+        LOGE("[L1:StorageDaemonProvider] DecryptEl5UserKey: <<< EXIT FAILED <<< userId=%{public}u out of range",
+            userId);
+        StorageService::StorageRadar::ReportUserManager("DecryptEl5UserKey", userId, E_USERID_RANGE,
+            "userId out of range");
+        return E_USERID_RANGE;
+    }
+    int timerId = StorageXCollie::SetTimer("storage:DecryptEl5UserKey", KEY_OPERATE_OUT_SECONDS);
+    std::unique_lock<std::mutex> lock(mutex_);
+    isNeedUpdateRadarFile_ = true;
+    int32_t ret = StorageDaemon::GetInstance().DecryptEl5UserKey(userId, token, secret);
+    HiAudit::GetInstance().WriteEnd("DecryptEl5UserKey", ret);
+    StorageXCollie::CancelTimer(timerId);
+    SetUserStatistics(userId, ret != E_OK ? KEY_LOAD_FAIL : KEY_LOAD_SUCCESS);
+    lock.unlock();
+
+    int32_t cbRet = KeyManager::GetInstance().NotifyUeceActivation(userId, ret, false);
+    if (ret != E_OK) {
+        LOGE("[L1:StorageDaemonProvider] DecryptEl5UserKey: <<< EXIT FAILED <<< userId=%{public}u, ret=%{public}d",
+            userId, ret);
+        StorageService::StorageRadar::ReportUserManager("DecryptEl5UserKey", userId, ret,
+            "DecryptEl5UserKey failed, userId=" + std::to_string(userId) + ", ret=" + std::to_string(ret));
+        return ret;
+    }
+    if (cbRet != E_OK) {
+        LOGE("[L1:StorageDaemonProvider] DecryptEl5UserKey: <<< EXIT FAILED <<< userId=%{public}u, cbRet=%{public}d",
+            userId, cbRet);
+        StorageService::StorageRadar::ReportUserManager("DecryptEl5UserKey", userId, cbRet,
+            "NotifyUeceActivation failed, userId=" + std::to_string(userId) + ", cbRet=" + std::to_string(cbRet));
+        return cbRet;
+    }
+    LOGI("[L1:StorageDaemonProvider] DecryptEl5UserKey: <<< EXIT SUCCESS <<< userId=%{public}u", userId);
+    return ret;
+#else
+    LOGE("[L1:StorageDaemonProvider] DecryptEl5UserKey: not supported");
+    return E_NOT_SUPPORT;
+#endif
+}
+
 int32_t StorageDaemonProvider::GetLockScreenStatus(uint32_t userId, bool &lockScreenStatus)
 {
     lockScreenStatus = false;

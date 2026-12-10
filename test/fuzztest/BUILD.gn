@@ -84,6 +84,7 @@ group("storage_daemon_provider_fuzztest") {
     "storagedaemonproviderusermanager_fuzzer:fuzztest",
     "storagedaemonprovidersetbundlequota_fuzzer:fuzztest",
     "storagedaemonproviderupdateuserauth_fuzzer:fuzztest",
+    "storagedaemonproviderdecryptel5userkey_fuzzer:fuzztest",
     "storagedaemonprovidererasealluserencryptedkeys_fuzzer:fuzztest",
     "storagedaemonprovidergetancosizedata_fuzzer:fuzztest",
     "storagedaemonprovidergetdirlistspace_fuzzer:fuzztest",

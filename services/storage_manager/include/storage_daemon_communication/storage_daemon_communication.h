@@ -60,6 +60,9 @@ public:
     int32_t UnlockUserScreen(uint32_t userId,
                              const std::vector<uint8_t> &token,
                              const std::vector<uint8_t> &secret);
+    int32_t DecryptEl5UserKey(uint32_t userId,
+                              const std::vector<uint8_t> &token,
+                              const std::vector<uint8_t> &secret);
     int32_t GetFileEncryptStatus(uint32_t userId, bool &isEncrypted, bool needCheckDirMount = false);
     int32_t GetUserNeedActiveStatus(uint32_t userId, bool &needActive);
     int32_t GetLockScreenStatus(uint32_t userId, bool &lockScreenStatus);

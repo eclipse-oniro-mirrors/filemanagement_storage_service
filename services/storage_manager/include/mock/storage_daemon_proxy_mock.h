@@ -185,6 +185,8 @@ public:
                                    std::vector<std::string> &fileList, bool &hasMore) override;
     virtual int32_t GetDiskPowerCycleCount(const std::string &devName, uint64_t &powerCycleCount) override;
     virtual int32_t GetDiskPowerOnHours(const std::string &devName, uint64_t &powerOnHours) override;
+    virtual int32_t DecryptEl5UserKey(uint32_t userId, const std::vector<uint8_t> &token,
+                                      const std::vector<uint8_t> &secret) override;
 private:
     static inline BrokerDelegator<StorageDaemonProxy> delegator_;
     int32_t SendRequest(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option);

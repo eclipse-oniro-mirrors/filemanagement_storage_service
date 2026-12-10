@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -99,6 +99,8 @@ public:
     int UnregisterUeceActivationCallback();
 #endif
     int NotifyUeceActivation(uint32_t userId, int32_t resultCode, bool needGetAllAppKey);
+    int32_t DecryptEl5UserKey(uint32_t userId, const std::vector<uint8_t> &token,
+                              const std::vector<uint8_t> &secret);
 #ifdef USER_CRYPTO_MIGRATE_KEY
     int RestoreUserKey(uint32_t userId, KeyType type);
     int32_t ClearAppCloneUserNeedRestore(unsigned int userId, std::string elNeedRestorePath);

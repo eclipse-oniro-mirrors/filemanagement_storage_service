@@ -344,6 +344,24 @@ int32_t StorageDaemonCommunication::UnlockUserScreen(uint32_t userId,
     return proxy->UnlockUserScreen(userId, token, secret);
 }
 
+int32_t StorageDaemonCommunication::DecryptEl5UserKey(uint32_t userId,
+                                                      const std::vector<uint8_t> &token,
+                                                      const std::vector<uint8_t> &secret)
+{
+    LOGD("enter");
+    int32_t err = Connect();
+    if (err != E_OK) {
+        LOGE("Connect failed");
+        return err;
+    }
+    auto proxy = GetStorageDaemon();
+    if (proxy == nullptr) {
+        LOGE("StorageDaemonCommunication::Connect service nullptr");
+        return E_SERVICE_IS_NULLPTR;
+    }
+    return proxy->DecryptEl5UserKey(userId, token, secret);
+}
+
 int32_t StorageDaemonCommunication::GetLockScreenStatus(uint32_t userId, bool &lockScreenStatus)
 {
     LOGD("enter");
