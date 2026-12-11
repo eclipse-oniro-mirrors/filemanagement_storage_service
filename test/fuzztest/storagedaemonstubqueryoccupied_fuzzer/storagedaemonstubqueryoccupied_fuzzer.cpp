@@ -36,7 +36,7 @@ bool StorageDaemonQueryOccupiedSpaceForSaFuzzTest(sptr<StorageDaemon::StorageDae
     int32_t key = provider.ConsumeIntegral<int32_t>();
     datas.WriteInt32(key);
     string str = provider.ConsumeRandomLengthString();
-    u16string value(reinterpret_cast<const char16_t*>(str.c_str()), str.size());
+    u16string value(str.begin(), str.end());
     datas.WriteString16(value);
     int32_t type = provider.ConsumeIntegral<int32_t>();
     datas.WriteInt32(type);
@@ -56,7 +56,7 @@ bool StorageDaemonGetDataSizeByPathFuzzTest(sptr<StorageDaemon::StorageDaemonPro
 
     FuzzedDataProvider provider(data, size);
     string str = provider.ConsumeRandomLengthString();
-    u16string path(reinterpret_cast<const char16_t*>(str.c_str()), str.size());
+    u16string path(str.begin(), str.end());
 
     datas.WriteInterfaceToken(StorageDaemon::StorageDaemonStub::GetDescriptor());
     datas.WriteString16(path);
@@ -76,7 +76,7 @@ bool StorageDaemonGetRmgResourceSizeFuzzTest(sptr<StorageDaemon::StorageDaemonPr
 
     FuzzedDataProvider provider(data, size);
     string str = provider.ConsumeRandomLengthString();
-    u16string rgmName(reinterpret_cast<const char16_t*>(str.c_str()), str.size());
+    u16string rgmName(str.begin(), str.end());
 
     datas.WriteInterfaceToken(StorageDaemon::StorageDaemonStub::GetDescriptor());
     datas.WriteString16(rgmName);
