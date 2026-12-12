@@ -1138,11 +1138,11 @@ static int32_t IsPathMountedByStatx(const std::string &path, bool &isMount)
     errno_t memsetRet = memset_s(&stx, sizeof(stx), 0, sizeof(stx));
     if (memsetRet != EOK) {
         LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< memset_s failed, ret=%{public}d", memsetRet);
-        return E_NOT_SUPPORT;
+        return E_MEMORY_OPERATION_ERR;
     }
     if (syscall(SYS_statx, AT_FDCWD, path.c_str(), 0, STATX_BASIC_STATS, &stx) != 0) {
         LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< statx failed, errno=%{public}d", errno);
-        return E_NOT_SUPPORT;
+        return E_SYS_KERNEL_ERR;
     }
     if ((stx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) == 0) {
         LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< STATX_ATTR_MOUNT_ROOT not supported, "
