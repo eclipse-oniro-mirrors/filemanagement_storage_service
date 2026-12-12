@@ -96,39 +96,12 @@ bool StorageDaemonGetVolumeOpProcessFuzzTest(sptr<StorageDaemon::StorageDaemonPr
     return true;
 }
 
-bool StorageDaemonVerifyBurnDataFuzzTest(sptr<StorageDaemon::StorageDaemonProvider>& daemon,
-    const uint8_t *data, size_t size)
-{
-    if (data == nullptr || size < sizeof(int32_t)) {
-        return true;
-    }
-
-    MessageParcel datas;
-    MessageParcel reply;
-    MessageOption option;
-
-    FuzzedDataProvider provider(data, size);
-    string str = provider.ConsumeRandomLengthString();
-    u16string devPath(str.begin(), str.end());
-    int32_t verType = provider.ConsumeIntegral<int32_t>();
-
-    datas.WriteInterfaceToken(StorageDaemon::StorageDaemonStub::GetDescriptor());
-    datas.WriteString16(devPath);
-    datas.WriteInt32(verType);
-    datas.RewindRead(0);
-
-    uint32_t code = static_cast<uint32_t>(StorageDaemon::IStorageDaemonIpcCode::COMMAND_VERIFY_BURN_DATA);
-    daemon->OnRemoteRequest(code, datas, reply, option);
-    return true;
-}
-
 void StorageDaemonStubUncovered3FuzzTest(sptr<StorageDaemon::StorageDaemonProvider>& daemon,
     const uint8_t *data, size_t size)
 {
     StorageDaemonCreateIsoImageFuzzTest(daemon, data, size);
     StorageDaemonBurnFuzzTest(daemon, data, size);
     StorageDaemonGetVolumeOpProcessFuzzTest(daemon, data, size);
-    StorageDaemonVerifyBurnDataFuzzTest(daemon, data, size);
 }
 } // namespace OHOS
 

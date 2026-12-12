@@ -63,8 +63,6 @@ int32_t UdfOperator::DoMount(const std::string& devPath,
         return E_OK;
     }
 
-    std::string options = "rw,uid=1006,gid=1006,dmask=0006,fmask=0007";
-
     auto mountUdfData = StringPrintf("ro,uid=%d,gid=%d,%s,mode=0770,dmode=0751",
         UID_FILE_MANAGER, UID_FILE_MANAGER, MNT_EXTERNAL_FILE_CONTEXT);
     std::vector<std::string> cmd = {
@@ -305,6 +303,10 @@ int32_t UdfOperator::DoDVDBurn(const std::string &devPath, const BurnOptions &bu
 int32_t UdfOperator::Burn(const std::string &devPath, const BurnOptions &burnOptions)
 {
     LOGI("Burn devPath = %{public}s, isVerifyBurn = %{public}d", devPath.c_str(), burnOptions.isVerifyBurn);
+    if (!burnOptions.burnPath.empty() && burnOptions.burnPath[0] == '-') {
+        LOGE("Burn: burnPath starts with dash, possible argument injection");
+        return E_ERR;
+    }
     int32_t err = 0;
     bool isDiskEmpty = IsCDBlank(devPath);
     std::string diskType = GetCDType(devPath);
@@ -345,7 +347,7 @@ int32_t UdfOperator::Burn(const std::string &devPath, const BurnOptions &burnOpt
 
     LOGI("Burn: ejecting disc for devPath=%{public}s", devPath.c_str());
     DiskUtils::EjectCD(devPath);
-    
+
     LOGI("Burn:<<< EXIT SUCCESS <<< devPath=%{public}s", devPath.c_str());
     return E_OK;
 }

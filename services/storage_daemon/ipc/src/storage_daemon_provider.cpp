@@ -3324,37 +3324,6 @@ int32_t StorageDaemonProvider::GetVolumeOpProcess(const std::string &volumeId, i
 #endif
 }
 
-int32_t StorageDaemonProvider::VerifyBurnData(const std::string &devPath, int32_t verifyType)
-{
-#ifdef DISK_MANAGER
-    LOGI("[L1:StorageDaemonProvider] VerifyBurnData: >>> ENTER <<< devPath=%{public}s",
-        devPath.c_str());
-    auto appUid = IPCSkeleton::GetCallingAppUid();
-    if (appUid != DISK_MANAGER_UID) {
-        LOGE("[L1:StorageDaemonProvider] VerifyBurnData: <<< EXIT FAILED <<< uid=%{public}d is invalid", appUid);
-        return E_PERMISSION_DENIED;
-    }
-    VolumeOpDiagBegin(MakeOpDiagContext("StorageDaemonProvider::VerifyBurnData",
-                                        DFX_STAGE_BURN, VOL_OP_BURN, devPath, ""));
-    std::string verifiedPath;
-    int32_t ret = ValidateBlockDevicePath(devPath, verifiedPath);
-    if (ret != E_OK) {
-        return ReturnWithOpDiag(ret);
-    }
-
-    ret = DiskManagerLibLoader::GetInstance().VerifyBurnData(verifiedPath, verifyType);
-    if (ret != E_OK) {
-        LOGE("[L1:StorageDaemonProvider] VerifyBurnData: <<< EXIT FAILED <<< ret=%{public}d", ret);
-        return ReturnWithOpDiag(ret);
-    }
-
-    LOGI("[L1:StorageDaemonProvider] VerifyBurnData: <<< EXIT SUCCESS <<<");
-    return ReturnWithOpDiag(E_OK);
-#else
-    return E_NOT_SUPPORT;
-#endif
-}
-
 int32_t StorageDaemonProvider::GetCapacity(const std::string &devPath, int64_t &totalSize, int64_t &freeSize)
 {
 #ifdef DISK_MANAGER

@@ -348,8 +348,6 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_PermissionInvalid_
     EXPECT_EQ(result, E_PERMISSION_DENIED);
     result = storageDaemonProviderTest_->GetVolumeOpProcess("id", maxVolume);
     EXPECT_EQ(result, E_PERMISSION_DENIED);
-    result = storageDaemonProviderTest_->VerifyBurnData("path", 1);
-    EXPECT_EQ(result, E_PERMISSION_DENIED);
     result = storageDaemonProviderTest_->GetCapacity("path", totalSize, totalSize);
     EXPECT_EQ(result, E_PERMISSION_DENIED);
 #else
@@ -376,7 +374,6 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_PermissionInvalid_
     EXPECT_EQ(storageDaemonProviderTest_->CreateIsoImage("path", "path", "type", "path"), E_NOT_SUPPORT);
     EXPECT_EQ(storageDaemonProviderTest_->Burn("path", "options", "type"), E_NOT_SUPPORT);
     EXPECT_EQ(storageDaemonProviderTest_->GetVolumeOpProcess("id", maxVolume), E_NOT_SUPPORT);
-    EXPECT_EQ(storageDaemonProviderTest_->VerifyBurnData("path", 1), E_NOT_SUPPORT);
     EXPECT_EQ(storageDaemonProviderTest_->GetCapacity("path", totalSize, totalSize), E_NOT_SUPPORT);
 #endif
     GTEST_LOG_(INFO) << "StorageDaemonProviderTest_PermissionInvalid_002 end";

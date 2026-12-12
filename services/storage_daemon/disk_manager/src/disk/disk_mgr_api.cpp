@@ -149,7 +149,6 @@ extern "C" const OHOS::StorageDaemon::DiskMgrApi *DiskMgrGetApi(void)
         OHOS::StorageDaemon::ParseBurnOptions,
         OHOS::StorageDaemon::ValidateBurnOptions,
         OHOS::StorageDaemon::DiskUtils::GetVolumeOpProcess,
-        OHOS::StorageDaemon::DiskUtils::VerifyBurnData,
         OHOS::StorageDaemon::DiskUtils::GetCapacity,
         OHOS::StorageDaemon::SmartReader::GetDiskPowerCycleCount,
         OHOS::StorageDaemon::SmartReader::GetDiskPowerOnHours,

@@ -1084,12 +1084,6 @@ int32_t DiskUtils::WriteBurnProgress(int32_t progress)
     return E_OK;
 }
 
-int32_t DiskUtils::VerifyBurnData(const std::string &devPath, int32_t verifyType)
-{
-    LOGI("VerifyBurnData:<<< ENTER <<< devPath=%{public}s, verifyType=%{public}d", devPath.c_str(), verifyType);
-    return E_OK;
-}
-
 static int32_t GetDvdPlusRwTotalCapacity(int fd, int64_t &dvdTotalCapacity)
 {
     unsigned char cmdBuf[GET_CAPACITY_CMD_BUF_LEN] = {0};

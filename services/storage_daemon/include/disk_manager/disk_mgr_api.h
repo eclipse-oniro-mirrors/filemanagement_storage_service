@@ -47,7 +47,6 @@ struct DiskMgrApi {
     int32_t (*ParseBurnOptions)(const std::string &burnOptions, BurnOptions &parsedOptions);
     int32_t (*ValidateBurnOptions)(const BurnOptions &options);
     int32_t (*GetVolumeOpProcess)(const std::string &volId, int32_t &progressPct);
-    int32_t (*VerifyBurnData)(const std::string &devPath, int32_t verifyType);
     int32_t (*GetCapacity)(const std::string &devPath, int64_t &totalSize, int64_t &freeSize);
     uint64_t (*GetDiskPowerCycleCount)(const std::string &devName);
     uint64_t (*GetDiskPowerOnHours)(const std::string &devName);

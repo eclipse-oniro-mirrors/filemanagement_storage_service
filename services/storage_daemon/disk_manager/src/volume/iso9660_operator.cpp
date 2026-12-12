@@ -63,7 +63,6 @@ int32_t IsoOperator::DoMount(const std::string& devPath,
         return E_OK;
     }
 
-    std::string options = "rw,uid=1006,gid=1006,dmask=0006,fmask=0007";
     std::string mountIsoData = StringPrintf("ro,uid=%d,gid=%d,%s,iocharset=%s",
         UID_FILE_MANAGER, UID_FILE_MANAGER, MNT_EXTERNAL_FILE_CONTEXT, IO_CHAR_SET);
     std::vector<std::string> cmd = {
@@ -258,10 +257,6 @@ int32_t IsoOperator::DoCDBurn(const std::string &devPath,
 int32_t IsoOperator::DoDVDBurn(const std::string &devPath, const BurnOptions &burnOptions, bool isDiskEmpty)
 {
     LOGI("BurnDoDVDBurn: >>> ENTER <<< devPath=%{public}s", devPath.c_str());
-    if (!burnOptions.burnPath.empty() && burnOptions.burnPath[0] == '-') {
-        LOGE("BurnDoDVDBurn: burnPath starts with dash, possible argument injection");
-        return E_ERR;
-    }
     int32_t res = DiskUtils::CleanTempDirectory();
     if (res != E_OK) {
         LOGE("BurnDoDVDBurn: CleanTempDirectory entry failed, non-critical, res=%{public}d", res);
@@ -305,6 +300,10 @@ int32_t IsoOperator::DoDVDBurn(const std::string &devPath, const BurnOptions &bu
 int32_t IsoOperator::Burn(const std::string &devPath, const BurnOptions &burnOptions)
 {
     LOGI("Burn devPath = %{public}s, isVerifyBurn = %{public}d", devPath.c_str(), burnOptions.isVerifyBurn);
+    if (!burnOptions.burnPath.empty() && burnOptions.burnPath[0] == '-') {
+        LOGE("Burn: burnPath starts with dash, possible argument injection");
+        return E_ERR;
+    }
     int32_t err = 0;
 
     bool isDiskEmpty = IsCDBlank(devPath);
