@@ -52,6 +52,13 @@
 #include "utils/string_utils.h"
 #include "utils/file_utils.h"
 #ifdef DISK_MANAGER
+#ifdef CDC_STORAGE
+#include <atomic>
+#include <chrono>
+#include <future>
+#include <tuple>
+#include <utility>
+#endif
 #include <sys/sysmacros.h>
 #include "disk_manager/disk/disk_utils.h"
 #include "disk_manager/disk_manager_lib_loader.h"
@@ -232,6 +239,85 @@ void ListFilesRecursive(const std::string &dirPath, std::vector<std::string> &fi
     }
     closedir(dir);
 }
+#ifdef CDC_STORAGE
+constexpr uint32_t IOBLOCK_TIMEOUT_5S = 5U;
+constexpr uint32_t IOBLOCK_TIMEOUT_30S = 30U;
+constexpr uint32_t IOBLOCK_TIMEOUT_60S = 60U;
+// Detached workers keep running after the caller times out. Cap them so a stuck
+// device cannot accumulate an unbounded number of threads. At the cap, run inline.
+constexpr uint32_t MAX_IO_TIMEOUT_THREADS = 32U;
+std::atomic<uint32_t> ioTimeoutRunningThreads{0};
+
+template <typename Func, typename Result>
+bool RunWithIoTimeout(Func func, uint32_t timeoutSec, const char* funcName, Result &result)
+{
+    uint32_t running = ioTimeoutRunningThreads.fetch_add(1, std::memory_order_relaxed);
+    if (running >= MAX_IO_TIMEOUT_THREADS) {
+        ioTimeoutRunningThreads.fetch_sub(1, std::memory_order_relaxed);
+        LOGW("[L1:StorageDaemonProvider] RunWithIoTimeout: running threads reach limit %{public}u, fallback to sync, "
+             "funcName=%{public}s", MAX_IO_TIMEOUT_THREADS, funcName);
+        result = func();
+        return true;
+    }
+
+    std::packaged_task<Result()> task(std::move(func));
+    std::future<Result> fut = task.get_future();
+
+    std::thread([task = std::move(task)]() mutable {
+        task();
+        ioTimeoutRunningThreads.fetch_sub(1, std::memory_order_relaxed);
+    }).detach();
+
+    if (fut.wait_for(std::chrono::seconds(timeoutSec)) == std::future_status::timeout) {
+        return false;
+    }
+    result = fut.get();
+    return true;
+}
+
+// Times func on the worker thread. ReportFucBehavior emits the radar event only when the
+// full execution exceeds timeoutSec, including time after the caller has already returned.
+template <typename Func>
+auto WrapFuncWithExecRadar(const char *funcName, uint32_t timeoutSec, Func func)
+{
+    return [func = std::move(func), funcName, timeoutSec]() mutable {
+        const int64_t startTime = StorageRadar::RecordCurrentTime();
+        auto result = func();
+        const int64_t thresholdMs = static_cast<int64_t>(timeoutSec) * 1000;
+        const int64_t endTime = StorageRadar::RecordCurrentTime();
+        const int64_t costMs = endTime - startTime;
+        if (costMs > thresholdMs) {
+            const std::string extraData = std::to_string(costMs) + " ms. WARNING: DELAY > " +
+                std::to_string(thresholdMs) + " ms.";
+            StorageRadar::ReportFucBehavior(funcName, 0, extraData, E_OK);
+            LOGI("[L1:StorageDaemonProvider] WrapFuncWithExecRadar: %{public}s "
+                "costMs=%{public}lld thresholdMs=%{public}" PRId64,
+                funcName, static_cast<long long>(costMs), thresholdMs);
+        }
+        return result;
+    };
+}
+
+template <typename Func, typename Result>
+bool RunWithOpDiagTimeout(Func func, uint32_t timeoutSec, const char* funcName, Result &result)
+{
+    using DiagResult = std::pair<Result, std::vector<VolumeOpDiagToolEntry>>;
+    const VolumeOpDiagContext diagCtx = VolumeOpDiagCaptureContext();
+    DiagResult diagResult;
+    if (!RunWithIoTimeout(
+        [func = std::move(func), diagCtx]() mutable -> DiagResult {
+            VolumeOpDiagAttachContext(diagCtx);
+            Result res = func();
+            return {std::move(res), VolumeOpDiagTakeToolEntries()};
+        },
+        timeoutSec, funcName, diagResult)) {
+        return false;
+    }
+    VolumeOpDiagMergeToolEntries(diagResult.second);
+    result = std::move(diagResult.first);
+    return true;
+}
+#endif
 } // namespace
 #endif
 
@@ -2464,6 +2550,229 @@ int32_t StorageDaemonProvider::GetRmgResourceSize(const std::string &rgmName, ui
     return ret;
 }
 
+#if defined(DISK_MANAGER) && defined(CDC_STORAGE)
+bool StorageDaemonProvider::CreateBlockDeviceNodeTimed(const std::string &devPath, uint32_t mode,
+    int32_t majorId, int32_t minorId, int32_t &ret)
+{
+    if (!RunWithIoTimeout(
+        WrapFuncWithExecRadar("StorageDaemonProvider::CreateBlockDeviceNode", IOBLOCK_TIMEOUT_5S,
+            [devPath, mode, majorId, minorId]() -> int32_t {
+                std::string verifiedPath;
+                int32_t err = ValidateBlockDevicePath(devPath, verifiedPath);
+                if (err != E_OK) {
+                    LOGE("[L1:StorageDaemonProvider] CreateBlockDeviceNode: invalid devPath");
+                    return err;
+                }
+                if (majorId < 0 || majorId > DEVICE_MAJOR_MAX) {
+                    LOGE("[L1:StorageDaemonProvider] CreateBlockDeviceNode: invalid major=%{public}d", majorId);
+                    return E_PARAMS_INVALID;
+                }
+                if (minorId < 0 || minorId > DEVICE_MINOR_MAX) {
+                    LOGE("[L1:StorageDaemonProvider] CreateBlockDeviceNode: invalid minor=%{public}d", minorId);
+                    return E_PARAMS_INVALID;
+                }
+                return DiskManagerLibLoader::GetInstance().CreateBlockDeviceNode(verifiedPath, mode, majorId, minorId);
+            }),
+        IOBLOCK_TIMEOUT_5S, __FUNCTION__, ret)) {
+        LOGE("[L1:StorageDaemonProvider] CreateBlockDeviceNode: <<< EXIT FAILED <<< timeout, devPath=%{public}s",
+            devPath.c_str());
+        ret = E_TIMEOUT_MOUNT;
+        return false;
+    }
+    return true;
+}
+
+bool StorageDaemonProvider::DestroyBlockDeviceNodeTimed(const std::string &devPath, int32_t &ret)
+{
+    if (!RunWithIoTimeout(
+        WrapFuncWithExecRadar("StorageDaemonProvider::DestroyBlockDeviceNode", IOBLOCK_TIMEOUT_5S,
+            [devPath]() -> int32_t {
+                std::string verifiedPath;
+                int32_t err = ValidateBlockDevicePath(devPath, verifiedPath);
+                if (err != E_OK) {
+                    LOGE("[L1:StorageDaemonProvider] DestroyBlockDeviceNode: invalid devPath");
+                    return err;
+                }
+                return DiskManagerLibLoader::GetInstance().DestroyBlockDeviceNode(verifiedPath);
+            }),
+        IOBLOCK_TIMEOUT_5S, __FUNCTION__, ret)) {
+        LOGE("[L1:StorageDaemonProvider] DestroyBlockDeviceNode: <<< EXIT FAILED <<< timeout, devPath=%{public}s",
+            devPath.c_str());
+        ret = E_TIMEOUT_MOUNT;
+        return false;
+    }
+    return true;
+}
+
+bool StorageDaemonProvider::ReadPartitionTableTimed(const std::string &devPath, std::string &output,
+    int32_t &maxVolume, int32_t &ret)
+{
+    using PartitionTableResult = std::tuple<int32_t, std::string, int32_t>;
+    PartitionTableResult tableResult;
+    if (!RunWithOpDiagTimeout(
+        WrapFuncWithExecRadar("StorageDaemonProvider::ReadPartitionTable", IOBLOCK_TIMEOUT_5S,
+            [devPath]() -> PartitionTableResult {
+                std::string verifiedPath;
+                int32_t err = ValidateBlockDevicePath(devPath, verifiedPath);
+                if (err != E_OK) {
+                    LOGE("[L1:StorageDaemonProvider] ReadPartitionTable: invalid devPath");
+                    return {err, "", 0};
+                }
+                std::string out;
+                int32_t maxVol = 0;
+                int32_t res = DiskManagerLibLoader::GetInstance().ReadPartitionTable(verifiedPath, out, maxVol);
+                return {res, std::move(out), maxVol};
+            }),
+        IOBLOCK_TIMEOUT_5S, __FUNCTION__, tableResult)) {
+        LOGE("[L1:StorageDaemonProvider] ReadPartitionTable: <<< EXIT FAILED <<< timeout, devPath=%{public}s",
+            devPath.c_str());
+        ret = ReturnWithOpDiag(E_TIMEOUT_MOUNT);
+        return false;
+    }
+    auto [retCode, tableOutput, maxVol] = std::move(tableResult);
+    output = std::move(tableOutput);
+    maxVolume = maxVol;
+    ret = retCode;
+    return true;
+}
+
+bool StorageDaemonProvider::ReadMetadataTimed(const std::string &devPath, std::string &uuid, std::string &type,
+    std::string &label, int32_t &ret)
+{
+    using MetadataResult = std::tuple<int32_t, std::string, std::string, std::string>;
+    MetadataResult metaResult;
+    if (!RunWithOpDiagTimeout(
+        WrapFuncWithExecRadar("StorageDaemonProvider::ReadMetadata", IOBLOCK_TIMEOUT_5S,
+            [devPath]() -> MetadataResult {
+                std::string verifiedPath;
+                int32_t err = ValidateBlockDevicePath(devPath, verifiedPath);
+                if (err != E_OK) {
+                    return {err, "", "", ""};
+                }
+                std::string outUuid;
+                std::string outType;
+                std::string outLabel;
+                int32_t res = DiskManagerLibLoader::GetInstance().ReadMetadata(verifiedPath, outUuid, outType,
+                    outLabel);
+                return {res, std::move(outUuid), std::move(outType), std::move(outLabel)};
+            }),
+        IOBLOCK_TIMEOUT_5S, __FUNCTION__, metaResult)) {
+        LOGE("[L1:StorageDaemonProvider] ReadMetadata: <<< EXIT FAILED <<< timeout, devPath=%{public}s",
+            devPath.c_str());
+        ret = ReturnWithOpDiag_optical(E_TIMEOUT_MOUNT, devPath);
+        return false;
+    }
+    auto [retCode, outUuid, outType, outLabel] = std::move(metaResult);
+    uuid = std::move(outUuid);
+    type = std::move(outType);
+    label = std::move(outLabel);
+    ret = retCode;
+    return true;
+}
+
+bool StorageDaemonProvider::UnmountTimed(const std::string &mountPath, const std::string &fsType, bool force,
+    int32_t &ret)
+{
+    if (!RunWithOpDiagTimeout(
+        WrapFuncWithExecRadar("StorageDaemonProvider::Unmount", IOBLOCK_TIMEOUT_30S,
+            [mountPath, fsType, force]() -> int32_t {
+                std::string verifiedMountPath;
+                int32_t err = ValidateMountPath(mountPath, verifiedMountPath);
+                if (err != E_OK) {
+                    return err;
+                }
+                if (fsType.empty()) {
+                    LOGE("[L1:StorageDaemonProvider] Unmount: fsType is empty");
+                    return E_PARAMS_INVALID;
+                }
+                return DiskManagerLibLoader::GetInstance().UnmountVolume(verifiedMountPath, fsType, force);
+            }),
+        IOBLOCK_TIMEOUT_30S, __FUNCTION__, ret)) {
+        LOGE("[L1:StorageDaemonProvider] Unmount: <<< EXIT FAILED <<< timeout, mountPath=%{public}s",
+            mountPath.c_str());
+        ret = ReturnWithOpDiag(E_TIMEOUT_MOUNT);
+        return false;
+    }
+    return true;
+}
+
+int32_t StorageDaemonProvider::QueryBlockInfoByTypeTimed(const std::string &type, const std::string &diskId,
+    std::string &blockInfos)
+{
+    if (!RunWithIoTimeout(
+        WrapFuncWithExecRadar("StorageDaemonProvider::GetBlockInfoByType", IOBLOCK_TIMEOUT_5S,
+            [type, diskId]() -> std::string {
+                std::vector<BlockInfo> disks;
+                if (type == "data") {
+                    disks = DiskManagerLibLoader::GetInstance().GetDataDisks();
+                } else {
+                    disks = DiskManagerLibLoader::GetInstance().GetExternalDisks(type, diskId);
+                }
+                return BlockInfo::SerializeVector(disks);
+            }),
+        IOBLOCK_TIMEOUT_5S, __FUNCTION__, blockInfos)) {
+        LOGE("[L1:StorageDaemonProvider] GetBlockInfoByType: <<< EXIT FAILED <<< timeout, diskId=%{public}s, "
+            "type=%{public}s", diskId.c_str(), type.c_str());
+        return E_TIMEOUT_MOUNT;
+    }
+    LOGI("[L1:StorageDaemonProvider] GetBlockInfoByType: <<< EXIT SUCCESS <<< bytes=%{public}zu", blockInfos.size());
+    return E_OK;
+}
+
+int32_t StorageDaemonProvider::CheckTimed(const std::string &devPath, const std::string &fsType, bool autoFix)
+{
+    VolumeOpDiagBegin(MakeOpDiagContext("StorageDaemonProvider::CheckTimed",
+                                        DFX_STAGE_MOUNT, VOL_OP_OTHER, devPath, fsType));
+    using PathResult = std::tuple<int32_t, std::string>;
+    PathResult pathResult;
+    if (!RunWithOpDiagTimeout(
+        WrapFuncWithExecRadar("ValidateBlockDevicePath", IOBLOCK_TIMEOUT_5S,
+            [devPath]() -> PathResult {
+                std::string path;
+                int32_t err = ValidateBlockDevicePath(devPath, path);
+                return {err, std::move(path)};
+            }), IOBLOCK_TIMEOUT_5S, "ValidateBlockDevicePath", pathResult)) {
+        LOGE("[L1:StorageDaemonProvider] CheckTimed: <<< EXIT FAILED <<< validate timeout, devPath=%{public}s",
+             devPath.c_str());
+        return ReturnWithOpDiag(E_TIMEOUT_MOUNT);
+    }
+    int32_t ret = std::get<0>(pathResult);
+    std::string verifiedPath = std::move(std::get<1>(pathResult));
+    if (ret != E_OK) {
+        return ReturnWithOpDiag(ret);
+    }
+    if (fsType.empty()) {
+        LOGE("[L1:StorageDaemonProvider] CheckTimed: fsType is empty");
+        return ReturnWithOpDiag(E_PARAMS_INVALID);
+    }
+
+    if (!RunWithOpDiagTimeout(
+        WrapFuncWithExecRadar("StorageDaemonProvider::Check and Repair", IOBLOCK_TIMEOUT_60S,
+            [verifiedPath, fsType, autoFix, devPath]() -> int32_t {
+                int32_t res = DiskManagerLibLoader::GetInstance().CheckVolume(verifiedPath, fsType);
+                if (res == E_VOL_NEED_FIX && autoFix) {
+                    LOGI("[L1:StorageDaemonProvider] CheckTimed: need fix, auto repairing devPath=%{public}s",
+                        devPath.c_str());
+                    res = DiskManagerLibLoader::GetInstance().RepairVolume(verifiedPath, fsType);
+                    if (res != E_OK) {
+                        LOGE("[L1:StorageDaemonProvider] CheckTimed: auto repair failed, ret=%{public}d", res);
+                    }
+                }
+                return res;
+            }), IOBLOCK_TIMEOUT_60S, __FUNCTION__, ret)) {
+        LOGE("[L1:StorageDaemonProvider] CheckTimed: <<< EXIT FAILED <<< timeout, devPath=%{public}s", devPath.c_str());
+        return ReturnWithOpDiag(E_TIMEOUT_MOUNT);
+    }
+    if (ret != E_OK) {
+        LOGE("[L1:StorageDaemonProvider] CheckTimed: <<< EXIT FAILED <<< ret=%{public}d", ret);
+        return ReturnWithOpDiag(ret);
+    }
+
+    LOGI("[L1:StorageDaemonProvider] CheckTimed: <<< EXIT SUCCESS <<<");
+    return ReturnWithOpDiag(E_OK);
+}
+#endif
+
 int32_t StorageDaemonProvider::CreateBlockDeviceNode(const std::string &devPath,
                                                      uint32_t mode,
                                                      int32_t majorId,
@@ -2478,6 +2787,12 @@ int32_t StorageDaemonProvider::CreateBlockDeviceNode(const std::string &devPath,
         LOGE("[L1:StorageDaemonProvider] CreateBlockDeviceNode: <<< EXIT FAILED <<< uid=%{public}d is invalid", appUid);
         return E_PERMISSION_DENIED;
     }
+#ifdef CDC_STORAGE
+    int32_t ret = E_OK;
+    if (!CreateBlockDeviceNodeTimed(devPath, mode, majorId, minorId, ret)) {
+        return ret;
+    }
+#else
     std::string verifiedPath;
     int32_t ret = ValidateBlockDevicePath(devPath, verifiedPath);
     if (ret != E_OK) {
@@ -2494,6 +2809,7 @@ int32_t StorageDaemonProvider::CreateBlockDeviceNode(const std::string &devPath,
     }
 
     ret = DiskManagerLibLoader::GetInstance().CreateBlockDeviceNode(verifiedPath, mode, majorId, minorId);
+#endif
     if (ret != E_OK) {
         LOGE("[L1:StorageDaemonProvider] CreateBlockDeviceNode: <<< EXIT FAILED <<< ret=%{public}d", ret);
         return ret;
@@ -2516,6 +2832,12 @@ int32_t StorageDaemonProvider::DestroyBlockDeviceNode(const std::string &devPath
              appUid);
         return E_PERMISSION_DENIED;
     }
+#ifdef CDC_STORAGE
+    int32_t ret = E_OK;
+    if (!DestroyBlockDeviceNodeTimed(devPath, ret)) {
+        return ret;
+    }
+#else
     std::string verifiedPath;
     int32_t ret = ValidateBlockDevicePath(devPath, verifiedPath);
     if (ret != E_OK) {
@@ -2524,6 +2846,7 @@ int32_t StorageDaemonProvider::DestroyBlockDeviceNode(const std::string &devPath
     }
 
     ret = DiskManagerLibLoader::GetInstance().DestroyBlockDeviceNode(verifiedPath);
+#endif
     if (ret != E_OK) {
         LOGE("[L1:StorageDaemonProvider] DestroyBlockDeviceNode: <<< EXIT FAILED <<< ret=%{public}d", ret);
         return ret;
@@ -2549,6 +2872,12 @@ int32_t StorageDaemonProvider::ReadPartitionTable(const std::string &devPath,
     }
     VolumeOpDiagBegin(MakeOpDiagContext("StorageDaemonProvider::ReadPartitionTable",
                                         DFX_STAGE_GET_PARTITION_TABLE, VOL_OP_GET_PARTITION_TABLE, devPath, ""));
+#ifdef CDC_STORAGE
+    int32_t ret = E_OK;
+    if (!ReadPartitionTableTimed(devPath, output, maxVolume, ret)) {
+        return ret;
+    }
+#else
     std::string verifiedPath;
     int32_t ret = ValidateBlockDevicePath(devPath, verifiedPath);
     if (ret != E_OK) {
@@ -2557,6 +2886,7 @@ int32_t StorageDaemonProvider::ReadPartitionTable(const std::string &devPath,
     }
 
     ret = DiskManagerLibLoader::GetInstance().ReadPartitionTable(verifiedPath, output, maxVolume);
+#endif
     if (ret != E_OK) {
         LOGE("[L1:StorageDaemonProvider] ReadPartitionTable: <<< EXIT FAILED <<< ret=%{public}d", ret);
     } else {
@@ -2619,6 +2949,12 @@ int32_t StorageDaemonProvider::Unmount(const std::string &mountPath,
     }
     VolumeOpDiagBegin(MakeOpDiagContext("StorageDaemonProvider::Unmount",
                                         DFX_STAGE_UNMOUNT, VOL_OP_UNMOUNT, mountPath, fsType));
+#ifdef CDC_STORAGE
+    int32_t ret = E_OK;
+    if (!UnmountTimed(mountPath, fsType, force, ret)) {
+        return ret;
+    }
+#else
     std::string verifiedMountPath;
     int32_t ret = ValidateMountPath(mountPath, verifiedMountPath);
     if (ret != E_OK) {
@@ -2628,8 +2964,8 @@ int32_t StorageDaemonProvider::Unmount(const std::string &mountPath,
         LOGE("[L1:StorageDaemonProvider] Unmount: fsType is empty");
         return ReturnWithOpDiag(E_PARAMS_INVALID);
     }
-
     ret = DiskManagerLibLoader::GetInstance().UnmountVolume(verifiedMountPath, fsType, force);
+#endif
     if (ret != E_OK) {
         LOGE("[L1:StorageDaemonProvider] Unmount: <<< EXIT FAILED <<< ret=%{public}d", ret);
     } else {
@@ -2729,6 +3065,9 @@ int32_t StorageDaemonProvider::Check(const std::string &devPath,
         LOGE("[L1:StorageDaemonProvider] Check: <<< EXIT FAILED <<< uid=%{public}d is invalid", appUid);
         return E_PERMISSION_DENIED;
     }
+#ifdef CDC_STORAGE
+    return CheckTimed(devPath, fsType, autoFix);
+#else
     VolumeOpDiagBegin(MakeOpDiagContext("StorageDaemonProvider::Check",
                                         DFX_STAGE_MOUNT, VOL_OP_OTHER, devPath, fsType));
     std::string verifiedPath;
@@ -2759,6 +3098,7 @@ int32_t StorageDaemonProvider::Check(const std::string &devPath,
 
     LOGI("[L1:StorageDaemonProvider] Check: <<< EXIT SUCCESS <<<");
     return ReturnWithOpDiag(E_OK);
+#endif
 #else
     return E_NOT_SUPPORT;
 #endif
@@ -2851,6 +3191,12 @@ int32_t StorageDaemonProvider::ReadMetadata(const std::string &devPath,
         return E_PERMISSION_DENIED;
     }
     VolumeOpDiagBegin(MakeOpDiagContext("StorageDaemonProvider::ReadMetadata", 0, VOL_OP_OTHER, devPath, ""));
+#ifdef CDC_STORAGE
+    int32_t ret = E_OK;
+    if (!ReadMetadataTimed(devPath, uuid, type, label, ret)) {
+        return ret;
+    }
+#else
     std::string verifiedPath;
     int32_t ret = ValidateBlockDevicePath(devPath, verifiedPath);
     if (ret != E_OK) {
@@ -2858,6 +3204,7 @@ int32_t StorageDaemonProvider::ReadMetadata(const std::string &devPath,
     }
 
     ret = DiskManagerLibLoader::GetInstance().ReadMetadata(verifiedPath, uuid, type, label);
+#endif
     if (ret != E_OK || uuid.empty() || type.empty()) {
         if (ret == E_OK) {
             ret = E_READMETADATA;
@@ -2967,6 +3314,13 @@ int32_t StorageDaemonProvider::GetBlockInfoByType(const std::string &type, const
         return E_NOT_SUPPORT;
     }
 
+#ifdef CDC_STORAGE
+    int32_t ret = QueryBlockInfoByTypeTimed(type, diskId, blockInfos);
+    if (ret != E_OK) {
+        HiAudit::GetInstance().WriteEnd("GetBlockInfoByType", ret);
+        return ret;
+    }
+#else
     if (type == "data") {
         disks = DiskManagerLibLoader::GetInstance().GetDataDisks();
     } else {
@@ -2975,6 +3329,7 @@ int32_t StorageDaemonProvider::GetBlockInfoByType(const std::string &type, const
 
     blockInfos = BlockInfo::SerializeVector(disks);
     LOGI("[L1:StorageDaemonProvider] GetBlockInfoByType: <<< EXIT SUCCESS <<< count=%{public}zu", disks.size());
+#endif
     HiAudit::GetInstance().WriteEnd("GetBlockInfoByType", E_OK);
     return E_OK;
 #else

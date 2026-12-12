@@ -62,6 +62,17 @@
 | DiskMgrGetApi 表 | 33 项非空完整性；8 个 operator Wrapper 的 unknown-fsType→`E_NOT_SUPPORT` 与已知类型分发双分支 |
 | ScanDevice/DmDevice 封装 | GetDataDisks/GetExternalDisks/GetDiskSize/CreateDmDevice（失败分支宿主可测） |
 
+### 车机外卡操作超时（CDC_STORAGE，StorageDaemonProvider `*Timed`）
+
+| 对象 | 必测场景 |
+|------|----------|
+| 各限时 IPC | 成功结果与出参透传、在 worker 线程执行；worker 内路径/参数校验失败返回原错误码且不下发磁盘库 |
+| 超时 | 卡住超过限时返回 `E_TIMEOUT_MOUNT`（disk_manager 据此复位端口），worker 留在后台；worker 之后跑完也不回写调用方出参 |
+| 线程上限 | 32 个卡住的 worker 用满后，新调用在调用线程同步执行而非返回超时 |
+| Check | 需修复 + autoFix 在同一 worker 内修复；autoFix=false 返回 `E_VOL_NEED_FIX`；修复失败透传修复错误码 |
+
+用例位于 `ipc/test/storage_daemon_provider_cdc_test.cpp`，仅 `car_device_enable && enable_disk_manager` 时编入 `storage_daemon_provider_test`（该目标车机下同时定义 `CDC_STORAGE`，存量 provider 用例也随之走限时路径）。fixture 借 `private = public` 持 `DiskManagerLibLoader::mutex_` 把 `api_` 换成文件内的假 `DiskMgrApi` 表，TearDown 放行卡住的 worker、等其退出后再还原；路径（GetBlockInfoByType 为 type）含 `stuck` 的调用会阻塞到放行。5s 超时用例覆盖 CreateBlockDeviceNode、DestroyBlockDeviceNode（线程上限用例内）、ReadPartitionTable、ReadMetadata、GetBlockInfoByType，单条约 5s；Unmount 30s、Check 60s 的超时分支耗时过长，未纳入 UT。
+
 ## Mock 选择
 
 | Mock 文件 | 用途 |

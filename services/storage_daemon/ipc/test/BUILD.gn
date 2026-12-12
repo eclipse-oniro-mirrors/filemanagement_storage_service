@@ -215,6 +215,13 @@ ohos_unittest("storage_daemon_provider_test") {
     "${storage_daemon_path}/utils/zip_utils.cpp",
   ]
 
+  if (car_device_enable) {
+    defines += [ "CDC_STORAGE" ]
+    if (enable_disk_manager) {
+      sources += [ "${storage_daemon_path}/ipc/test/storage_daemon_provider_cdc_test.cpp" ]
+    }
+  }
+
   deps = [
     "${storage_daemon_path}:storage_common_utils",
     "${storage_daemon_path}:storage_daemon_ipc",

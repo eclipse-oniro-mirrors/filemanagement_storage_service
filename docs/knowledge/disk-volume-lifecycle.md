@@ -25,6 +25,22 @@
 - `GetBlockInfoByType`/`GetDiskSize`/`GetDiskPowerCycleCount`/`GetDiskPowerOnHours` 4 处查询接口在 provider 层有 `EnsureLoaded()` 前置门控；`GetDiskSize` 取值为 0 时返回既有 `E_ERR`（保持原语义）。
 - exfat/ntfs 的 QOS 挂载分支（`ExtStorageMountForkExec`/`big_writes`）由 `EXTERNAL_STORAGE_QOS_TRANS` 宏门控，该宏在 **storage_disk_mgr_ext 目标**上生效（陷阱见 `constraints-and-traps.md`）。
 
+## 车机外卡操作超时（CDC_STORAGE）
+
+车机（`car_device_enable` → `CDC_STORAGE`）劣质/慢速外卡会让 sgdisk、blkid、fsck 长时间卡在内核 IO 上。`StorageDaemonProvider` 对下表外卡操作改为在分离的 worker 线程执行并限时（`*Timed` 私有静态方法，非车机路径不变），超时一律返回 `E_TIMEOUT_MOUNT`（13601719，与 `IVolumeOperator::Mount` 的 60s 挂载超时同码；Mount 本身不在下表）：
+
+| IPC | 限时 |
+|-----|------|
+| CreateBlockDeviceNode / DestroyBlockDeviceNode | 5s |
+| ReadPartitionTable / ReadMetadata / GetBlockInfoByType | 5s |
+| Unmount | 30s |
+| Check | 路径校验 5s + 检查与修复合计 60s（同一 worker 内串行） |
+
+- **超时码是跨仓契约**：disk_manager 对 CreateBlockDeviceNode/ReadPartitionTable/ReadMetadata/GetBlockInfoByType 收到 `E_TIMEOUT_MOUNT` 会复位该盘所在的 USB hub 端口（处理细节见 disk_manager 仓 `storage-daemon-adapter.md`）。改超时码必须两仓同步；在这几个接口新增返回该码前须与 disk_manager 对齐。
+- **worker 不可中断**：超时后调用方先返回，worker 继续阻塞直到 IO 返回（fsck 等子进程照常跑完）；worker 内的路径与参数校验与原同步路径一致，返回码不变。
+- **线程上限**：分离 worker 全局最多 32 个；达到上限时在调用线程同步执行，**不返回超时**——若把上限当超时返回，disk_manager 会复位与本次请求无关的端口。
+- **诊断与耗时上报**：ReadPartitionTable/ReadMetadata/Unmount/Check 超时经 `ReturnWithOpDiag` 上报失败诊断；`WrapFuncWithExecRadar` 在 worker 内计时，整次执行超过限时才上报 `StorageRadar::ReportFucBehavior`（`userId=0`，`extraData` 含实际耗时与限时阈值，`ret=E_OK`），耗时含调用方已超时返回之后的部分。`StorageDaemonProvider::GetBlockInfoByType` 的打点覆盖内置盘或外置盘查询及结果序列化，实际执行超过 5s 时在任务结束后上报。
+
 ## Netlink 事件约束
 
 Netlink 回调中不可执行阻塞操作（mount、fsck、格式化），必须投递到工作线程后再处理。
@@ -68,3 +84,4 @@ MTP/gphotofs 由独立的 FUSE 守护进程模块（`services/storage_daemon/gph
 
 - 状态转换：`VolumeState` 跳转在 disk_manager SA（跨组件），本仓库通过 `storage_manager_provider_test`、`storagemanagerstub_fuzzer` 及 `disk_manager/test/`（`ext_volume_operator_factory_test` 等）覆盖；非法跳转拒绝必须覆盖
 - 磁盘热插拔：需要板侧验证（真实 SD 卡/USB）
+- 车机外卡操作超时：`storage_daemon_provider_test` 在车机下编入的 `storage_daemon_provider_cdc_test.cpp`（覆盖范围见 `testing-guide.md`）；劣质卡真实卡死需板侧验证

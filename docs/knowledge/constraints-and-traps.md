@@ -1,6 +1,6 @@
 # 约束与陷阱
 
-本文只记录项目硬性约束和最易犯的 9 个陷阱。各场景详细约束见对应知识文档：用户时序见 `user-directory-lifecycle.md`，卷状态见 `disk-volume-lifecycle.md`，密钥见 `crypto-key-management.md`，IPC 死锁见 `ipc-interface-guide.md`。
+本文只记录项目硬性约束和最易犯的 10 个陷阱。各场景详细约束见对应知识文档：用户时序见 `user-directory-lifecycle.md`，卷状态见 `disk-volume-lifecycle.md`，密钥见 `crypto-key-management.md`，IPC 死锁见 `ipc-interface-guide.md`。
 
 ## 硬性约束
 
@@ -12,7 +12,7 @@
 - 升级/恢复异常走版本回退标记（写 `need_restore` 版本），禁止删除密钥材料；密钥完整性校验须检查密钥文件是否完整，不得仅校验目录存在（详见 `crypto-key-management.md`）。
 - EL5 解密窗口期禁令：`PrepareAddUser`/`CompleteAddUser` 完成后到 EL5 完全解密（`NotifyUeceActivation` 回调完成）前，禁止以非删除用户为目的调用 `InactiveKey(USER_DESTROY)`/`ClearKey` 销毁用户密钥，否则 EL5 无法解密（详见 `crypto-key-management.md`）。
 
-## 6 个常见陷阱
+## 10 个常见陷阱
 
 ### 陷阱 1：用户目录创建跳步
 
@@ -50,6 +50,16 @@ Daemon 重启后内存状态为空，Manager 的缓存可能过期。必须重�
 
 dlopen 失败后 `call_once` 语义使 `Init()` 永不再执行 → 所有磁盘操作直至进程重启都返回 `E_NOT_SUPPORT`，重试逻辑形同虚设。加载失败必须走「冷却 1s 后下次调用自愈重试」（现实现 mutex + `lastAttemptTime_`）；同理，上层不要在收到一次 `E_NOT_SUPPORT` 后缓存「不可用」结论。
 
+### 陷阱 10：车机外卡限时 worker（CDC_STORAGE）
+
+机制见 `disk-volume-lifecycle.md`「车机外卡操作超时」节。
+
+- **超时码改动必须两仓同步**：disk_manager 按 `E_TIMEOUT_MOUNT` 判定 daemon 超时并复位 USB 端口，只改一侧会让端口复位失效；两仓 UT 中模拟或断言的超时码也要一起改。
+- **worker 比调用方活得久**：超时后 worker 仍在跑，传给 `RunWithIoTimeout`/`RunWithOpDiagTimeout` 的函数必须按值捕获，不得引用 IPC 线程栈上的对象或出参。
+- **达到上限不能返回超时**：32 个 worker 用满时只能同步执行；返回超时会让 disk_manager 复位与本次请求无关的 USB 端口。
+- **代码只在车机编译**：限时代码整体在 `CDC_STORAGE` 下，非车机编过不代表车机能编过（已实际发生）。提交前须编一次车机产品，或在本地临时去掉 `services/storage_daemon/BUILD.gn`（单测为 `ipc/test/BUILD.gn`）中的 `car_device_enable` 条件、在开了 `enable_disk_manager` 的产品上单编（勿提交该改动）。
+- **Check 超时后 fsck 仍在后台**：检查与修复合计限时 60s，超时落在修复阶段时设备仍被 fsck 独占，紧接着的挂载会返回 EBUSY。
+
 ## 修改前检查
 
-对照上述 9 个陷阱，当前改动是否触犯了任何一个？
+对照上述 10 个陷阱，当前改动是否触犯了任何一个？

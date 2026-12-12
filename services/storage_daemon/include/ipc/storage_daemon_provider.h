@@ -254,6 +254,20 @@ private:
     static int32_t CheckCreatePartitionRequest(const std::string &devPath, int32_t partitionNum,
                                                int64_t startSector, int64_t endSector,
                                                const std::string &typeCode, std::string &verifiedPath);
+#if defined(DISK_MANAGER) && defined(CDC_STORAGE)
+    static bool CreateBlockDeviceNodeTimed(const std::string &devPath, uint32_t mode, int32_t majorId,
+        int32_t minorId, int32_t &ret);
+    static bool DestroyBlockDeviceNodeTimed(const std::string &devPath, int32_t &ret);
+    static bool ReadPartitionTableTimed(const std::string &devPath, std::string &output, int32_t &maxVolume,
+        int32_t &ret);
+    static bool ReadMetadataTimed(const std::string &devPath, std::string &uuid, std::string &type,
+    std::string &label, int32_t &ret);
+    static bool UnmountTimed(const std::string &mountPath, const std::string &fsType, bool force,
+        int32_t &ret);
+    static int32_t QueryBlockInfoByTypeTimed(const std::string &type, const std::string &diskId,
+        std::string &blockInfos);
+    static int32_t CheckTimed(const std::string &devPath, const std::string &fsType, bool autoFix);
+#endif
     int32_t CheckUserIdRange(int32_t userId);
     bool IsDevPathValid(const std::string &devPath, std::string &verifiedPath);
 };
