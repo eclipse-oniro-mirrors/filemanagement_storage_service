@@ -1132,30 +1132,32 @@ void TraverseDirUevent(const std::string &path, bool flag)
     (void)closedir(dir);
 }
 
-static bool IsPathMountedByStatx(const std::string &path)
+static int32_t IsPathMountedByStatx(const std::string &path, bool &isMount)
 {
     struct statx stx;
     errno_t memsetRet = memset_s(&stx, sizeof(stx), 0, sizeof(stx));
     if (memsetRet != EOK) {
         LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< memset_s failed, ret=%{public}d", memsetRet);
-        return false;
+        return E_NOT_SUPPORT;
     }
     if (syscall(SYS_statx, AT_FDCWD, path.c_str(), 0, STATX_BASIC_STATS, &stx) != 0) {
         LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< statx failed, errno=%{public}d", errno);
-        return false;
+        return E_NOT_SUPPORT;
     }
     if ((stx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) == 0) {
         LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< STATX_ATTR_MOUNT_ROOT not supported, "
             "attributesMask=%{public}" PRIu64, static_cast<uint64_t>(stx.stx_attributes_mask));
-        return false;
+        return E_NOT_SUPPORT;
     }
     if ((stx.stx_attributes & STATX_ATTR_MOUNT_ROOT) == 0) {
         LOGD("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT SUCCESS <<< path is not mounted, "
             "attributes=%{public}" PRIu64, static_cast<uint64_t>(stx.stx_attributes));
-        return false;
+        isMount = false;
+        return E_OK;
     }
     LOGW("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT SUCCESS <<< path is mounted");
-    return true;
+    isMount = true;
+    return E_OK;
 }
 
 bool IsPathMounted(std::string &path)
@@ -1166,8 +1168,9 @@ bool IsPathMounted(std::string &path)
     if (path.back() == '/') {
         path.pop_back();
     }
-    if (IsPathMountedByStatx(path)) {
-        return true;
+    bool isMount = false;
+    if (IsPathMountedByStatx(path, isMount) == E_OK) {
+        return isMount;
     }
     std::ifstream inputStream(MOUNT_POINT_INFO, std::ios::in);
     if (!inputStream.is_open()) {
