@@ -92,19 +92,20 @@ const std::vector<DirInfo> virtualDir_{{"/storage/media/%d", MODE_0711, OID_USER
         {"/mnt/hmdfs/%d/cloud", MODE_0711, OID_ROOT, OID_ROOT},
         {"/mnt/hmdfs/%d/account", MODE_0711, OID_ROOT, OID_ROOT},
         {"/mnt/hmdfs/%d/non_account", MODE_0711, OID_ROOT, OID_ROOT}};
-int32_t g_callingUid = 5523;
+int32_t g_callingAppUid = 5523;
 ErrCode g_getBundleInodeCountRet = ERR_OK;
 std::string g_bundleName = "com.test.app";
 ErrCode g_getNameIndexRet = ERR_OK;
 int32_t g_appIndex = 0;
+constexpr uint64_t MOCK_BUNDLE_INODE_COUNT = 100;
 } // namespace
 
 namespace OHOS {
-pid_t IPCSkeleton::GetCallingUid()
+pid_t IPCSkeleton::GetCallingAppUid()
 {
-    return g_callingUid;
+    return g_callingAppUid;
 }
-}
+} // namespace OHOS
 
 namespace OHOS::StorageManager {
 ErrCode BundleManagerAdapterProxy::GetNameAndIndexForUid(int32_t uid, std::string &bundleName, int32_t &appIndex)
@@ -119,6 +120,52 @@ ErrCode BundleManagerAdapterProxy::GetBundleInodeCount(const std::string &bundle
     int32_t appIndex, int32_t userId, uint64_t &inodeCount)
 {
     return g_getBundleInodeCountRet;
+}
+
+// Link-time stub (symbol takes precedence over libstorage_manager.z.so, same pattern as
+// storage_monitor_service_test): on real devices the original implementation gets the
+// real BMS proxy via samgr and bypasses the stub above, breaking the g_* mock values.
+// The stub returns a controllable proxy so the queries go through this file's globals.
+class TestBundleMgrStub : public AppExecFwk::IBundleMgr {
+public:
+    ErrCode GetNameAndIndexForUid(const int32_t uid, std::string &bundleName, int32_t &appIndex) override
+    {
+        bundleName = g_bundleName;
+        appIndex = g_appIndex;
+        return g_getNameIndexRet;
+    }
+    ErrCode GetBundleInodeCount(const std::string &bundleName, int32_t appIndex, int32_t userId,
+        uint64_t &inodeCount) override
+    {
+        if (g_getBundleInodeCountRet != ERR_OK) {
+            return g_getBundleInodeCountRet;
+        }
+        inodeCount = MOCK_BUNDLE_INODE_COUNT;
+        return ERR_OK;
+    }
+    bool GetBundleNameForUid(const int uid, std::string &bundleName) override
+    {
+        bundleName = g_bundleName;
+        return true;
+    }
+    sptr<IRemoteObject> AsObject() override
+    {
+        return nullptr;
+    }
+};
+
+BundleMgrConnector::BundleMgrConnector() {}
+BundleMgrConnector::~BundleMgrConnector() {}
+
+sptr<AppExecFwk::IBundleMgr> BundleMgrConnector::GetBundleMgrProxy()
+{
+    static sptr<AppExecFwk::IBundleMgr> stub = new TestBundleMgrStub();
+    return stub;
+}
+
+int32_t BundleMgrConnector::ResetBundleMgrProxy()
+{
+    return E_OK;
 }
 }
 
@@ -442,7 +489,7 @@ HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetCurrentBundleIno
 /**
  * @tc.number: SUB_STORAGE_Storage_total_status_service_GetCurrentBundleInodes_0001
  * @tc.name: Storage_total_status_service_GetCurrentBundleInodes_0001
- * @tc.desc: Test function of GetCurrentBundleInodes when uid < 0.
+ * @tc.desc: Test function of GetCurrentBundleInodes when appUid < 0.
  * @tc.size: MEDIUM
  * @tc.type: FUNC
  * @tc.level Level 1
@@ -451,7 +498,7 @@ HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetCurrentBundleIno
 HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetCurrentBundleInodes_0001, testing::ext::TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_GetCurrentBundleInodes_0001";
-    g_callingUid = -1;
+    g_callingAppUid = -1;
 
     StorageTotalStatusService& service = StorageTotalStatusService::GetInstance();
     int64_t curInodes = 0;
@@ -460,7 +507,7 @@ HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetCurrentBundleIno
     EXPECT_EQ(result, E_GET_BUNDLE_INODES_ERROR);
     GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_GetCurrentBundleInodes_0001";
 
-    g_callingUid = 5523;
+    g_callingAppUid = 5523;
 }
 
 /**
@@ -502,7 +549,7 @@ HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetCurrentBundleIno
 {
     GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_GetCurrentBundleInodes_0003";
     g_getBundleInodeCountRet = ERR_APPEXECFWK_PARCEL_ERROR;
-    g_callingUid = 5523;
+    g_callingAppUid = 5523;
 
     StorageTotalStatusService& service = StorageTotalStatusService::GetInstance();
     int64_t curInodes = 0;
@@ -511,7 +558,7 @@ HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetCurrentBundleIno
     EXPECT_TRUE(result == E_GET_BUNDLE_INODES_ERROR);
     GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_GetCurrentBundleInodes_0003";
 
-    g_callingUid = 5523;
+    g_callingAppUid = 5523;
     g_getBundleInodeCountRet = ERR_OK;
 }
 
@@ -600,3 +647,125 @@ HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetRawFreeSize_0001
     EXPECT_GE(freeSize, rawFreeSize);
     GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_GetRawFreeSize_0001";
 }
+
+#ifdef SLC_DYNAMIC_DISPLAY
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_GetSlcSize_0000
+ * @tc.name: Storage_total_status_service_GetSlcSize_0000
+ * @tc.desc: Test GetSlcSize is environment-independent. No SLC partition is reported as E_OK with
+ *           zero partition size; a present partition yields a positive size; E_ERR means the SLC
+ *           partition info could not be read and both outputs are reset to 0.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetSlcSize_0000, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_GetSlcSize_0000";
+    StorageTotalStatusService& service = StorageTotalStatusService::GetInstance();
+    int64_t slcPartitionSize = 0;
+    int64_t slcCapacityLoss = 0;
+    int32_t result = service.GetSlcSize(slcPartitionSize, slcCapacityLoss);
+    if (result == E_OK && slcPartitionSize == 0) {
+        // No SLC partition: graceful degradation resets capacity loss to 0
+        EXPECT_EQ(slcCapacityLoss, 0);
+    } else if (result == E_OK) {
+        // SLC partition present: valid partition size, non-negative and MB-aligned capacity loss
+        EXPECT_GT(slcPartitionSize, 0);
+        EXPECT_GE(slcCapacityLoss, 0);
+        EXPECT_EQ(slcCapacityLoss % (1024 * 1024), 0);
+    } else if (result == E_ERR) {
+        // SLC partition info unavailable: both outputs are reset to 0
+        EXPECT_EQ(slcPartitionSize, 0);
+        EXPECT_EQ(slcCapacityLoss, 0);
+    } else {
+        FAIL() << "GetSlcSize returned unexpected result: " << result;
+    }
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_GetSlcSize_0000";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_GetSlcSize_0001
+ * @tc.name: Storage_total_status_service_GetSlcSize_0001
+ * @tc.desc: Test GetSlcSize overwrites pre-set non-zero output parameters with the real result,
+ *           branching on the return value so the case is environment-independent.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetSlcSize_0001, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_GetSlcSize_0001";
+    StorageTotalStatusService& service = StorageTotalStatusService::GetInstance();
+    constexpr int64_t presetPartitionSize = 12345;
+    constexpr int64_t presetCapacityLoss = 67890;
+    int64_t slcPartitionSize = presetPartitionSize;
+    int64_t slcCapacityLoss = presetCapacityLoss;
+    int32_t result = service.GetSlcSize(slcPartitionSize, slcCapacityLoss);
+    if (result == E_OK && slcPartitionSize == 0) {
+        // No SLC partition: both outputs must be overwritten with 0, not left at the preset values
+        EXPECT_EQ(slcPartitionSize, 0);
+        EXPECT_EQ(slcCapacityLoss, 0);
+    } else if (result == E_OK) {
+        // Outputs must be overwritten by the real SLC figures, not left at the preset values
+        EXPECT_NE(slcPartitionSize, presetPartitionSize);
+        EXPECT_GT(slcPartitionSize, 0);
+        EXPECT_NE(slcCapacityLoss, presetCapacityLoss);
+        EXPECT_GE(slcCapacityLoss, 0);
+        EXPECT_EQ(slcCapacityLoss % (1024 * 1024), 0);
+    } else if (result == E_ERR) {
+        // SLC partition info unavailable: both outputs are reset to 0, not left at the preset values
+        EXPECT_EQ(slcPartitionSize, 0);
+        EXPECT_EQ(slcCapacityLoss, 0);
+    } else {
+        FAIL() << "GetSlcSize returned unexpected result: " << result;
+    }
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_GetSlcSize_0001";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_GetSlcSize_0002
+ * @tc.name: Storage_total_status_service_GetSlcSize_0002
+ * @tc.desc: Test GetSlcSize returns stable result across repeated calls, branching on the
+ *           return value so the case is environment-independent.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetSlcSize_0002, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_GetSlcSize_0002";
+    StorageTotalStatusService& service = StorageTotalStatusService::GetInstance();
+    int64_t firstPartitionSize = 0;
+    int64_t firstCapacityLoss = 0;
+    int32_t firstResult = service.GetSlcSize(firstPartitionSize, firstCapacityLoss);
+    int64_t secondPartitionSize = 0;
+    int64_t secondCapacityLoss = 0;
+    int32_t secondResult = service.GetSlcSize(secondPartitionSize, secondCapacityLoss);
+    ASSERT_EQ(firstResult, secondResult) << "GetSlcSize returned inconsistent results across calls";
+    if (firstResult == E_OK && firstPartitionSize == 0) {
+        // No SLC partition: both calls report zero partition size and zero capacity loss
+        EXPECT_EQ(secondPartitionSize, 0);
+        EXPECT_EQ(firstCapacityLoss, 0);
+        EXPECT_EQ(secondCapacityLoss, 0);
+    } else if (firstResult == E_OK) {
+        EXPECT_EQ(firstPartitionSize, secondPartitionSize);
+        EXPECT_EQ(firstCapacityLoss, secondCapacityLoss);
+        EXPECT_GT(firstPartitionSize, 0);
+        EXPECT_GE(firstCapacityLoss, 0);
+        EXPECT_EQ(firstCapacityLoss % (1024 * 1024), 0);
+    } else if (firstResult == E_ERR) {
+        // SLC partition info unavailable: both calls reset all outputs to 0
+        EXPECT_EQ(firstPartitionSize, 0);
+        EXPECT_EQ(secondPartitionSize, 0);
+        EXPECT_EQ(firstCapacityLoss, 0);
+        EXPECT_EQ(secondCapacityLoss, 0);
+    } else {
+        FAIL() << "GetSlcSize returned unexpected result: " << firstResult;
+    }
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_GetSlcSize_0002";
+}
+#endif // SLC_DYNAMIC_DISPLAY

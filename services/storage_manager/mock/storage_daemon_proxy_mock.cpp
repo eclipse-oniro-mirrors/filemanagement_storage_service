@@ -160,7 +160,7 @@ int32_t StorageDaemonProxy::CreateRecoverKey(uint32_t userId,
     return E_OK;
 }
 
-int32_t StorageDaemonProxy::SetRecoverKey(const std::vector<uint8_t> &key)
+int32_t StorageDaemonProxy::SetRecoverKey(const std::vector<uint8_t> &key, bool needMountPath)
 {
     return E_OK;
 }
@@ -412,7 +412,7 @@ int32_t StorageDaemonProxy::FormatVolume(const std::string &devPath, const std::
     return E_OK;
 }
 
-int32_t StorageDaemonProxy::Check(const std::string &devPath, const std::string &fsType)
+int32_t StorageDaemonProxy::Check(const std::string &devPath, const std::string &fsType, bool autoFix)
 {
     return E_OK;
 }
@@ -529,6 +529,31 @@ int32_t StorageDaemonProxy::CreateDmLinear(const std::string &sourceDevPath,
                                            uint64_t startSector, uint64_t sectorCount,
                                            uint64_t &dmDev)
 {
+    return E_OK;
+}
+
+int32_t StorageDaemonProxy::GetBurnFileList(const std::string &srcDir, int32_t offset, int32_t pageSize,
+                                            std::vector<std::string> &fileList, bool &hasMore)
+{
+    (void)srcDir;
+    (void)offset;
+    (void)pageSize;
+    (void)fileList;
+    (void)hasMore;
+    return E_OK;
+}
+
+int32_t StorageDaemonProxy::GetDiskPowerCycleCount(const std::string &devName, uint64_t &powerCycleCount)
+{
+    (void)devName;
+    (void)powerCycleCount;
+    return E_OK;
+}
+
+int32_t StorageDaemonProxy::GetDiskPowerOnHours(const std::string &devName, uint64_t &powerOnHours)
+{
+    (void)devName;
+    (void)powerOnHours;
     return E_OK;
 }
 } // StorageDaemon

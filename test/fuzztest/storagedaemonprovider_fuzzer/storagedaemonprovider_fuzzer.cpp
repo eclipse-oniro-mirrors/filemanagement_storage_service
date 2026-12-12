@@ -91,13 +91,13 @@ static bool ParasConfig(StorageDaemon::DiskManager &dm)
         if (*(++it) != "label") {
             continue;
         }
-        auto label = *(++it);
+        ++it;
         if (*(++it) != "flag") {
             continue;
         }
         it++;
         int flag = std::atoi((*it).c_str());
-        auto diskConfig =  std::make_shared<StorageDaemon::DiskConfig>(sysPattern, label, flag);
+        auto diskConfig =  std::make_shared<StorageDaemon::DiskConfig>(sysPattern, flag);
         dm.AddDiskConfig(diskConfig);
     }
     infile.close();
@@ -332,7 +332,8 @@ static void HandleBasicStorageOps(FuzzedDataProvider& provider,
         case FUNC_CHECK: {
             std::string devPath = provider.ConsumeRandomLengthString();
             std::string fsType = provider.ConsumeRandomLengthString();
-            providerObj->Check(devPath, fsType);
+            bool autoFix = provider.ConsumeBool();
+            providerObj->Check(devPath, fsType, autoFix);
             break;
         }
         default: break;
@@ -526,7 +527,7 @@ static void HandleRecoveryKeyOps(FuzzedDataProvider& provider,
         case FUNC_SET_RECOVER_KEY: {
             std::vector<uint8_t> key =
                 provider.ConsumeBytes<uint8_t>(provider.ConsumeIntegralInRange(0, MAX_TEST_COUNT));
-            providerObj->SetRecoverKey(key);
+            providerObj->SetRecoverKey(key, provider.ConsumeBool());
             break;
         }
         case FUNC_RESET_SECRET_WITH_RECOVERY_KEY: {

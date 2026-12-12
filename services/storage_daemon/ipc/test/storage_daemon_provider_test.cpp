@@ -36,12 +36,12 @@
 #include <vector>
 
 namespace {
-pid_t g_testCallingUid = 999;
+pid_t g_testCallingAppUid = 999;
 } // namespace
 
 void SetCallingUid(int32_t uid)
 {
-    g_testCallingUid = uid;
+    g_testCallingAppUid = uid;
 }
 
 namespace OHOS {
@@ -49,9 +49,17 @@ namespace OHOS {
 using namespace IPC_SINGLE;
 #endif
 
+pid_t OHOS::IPCSkeleton::GetCallingAppUid()
+{
+    return g_testCallingAppUid;
+}
+
+// 覆盖 GetCallingUid：GetDiskPowerCycleCount/GetDiskPowerOnHours/GetBurnFileList 的
+// uid 门（uid != DISK_MANAGER_UID -> E_PERMISSION_DENIED）经 SetCallingUid 受控，
+// 宿主与设备行为一致（原实现走真实 uid，SMART 类用例在两环境均被门拦截）。
 pid_t OHOS::IPCSkeleton::GetCallingUid()
 {
-    return g_testCallingUid;
+    return g_testCallingAppUid;
 }
 } // namespace OHOS
 
@@ -117,6 +125,9 @@ void StorageDaemonProviderTest::SetUp(void)
     system("touch /dev/block/ut_test_dev /mnt/data/ut_test_mnt 2>/dev/null");
     system("mkdir -p /dev/mapper 2>/dev/null");
     system("touch /dev/mapper/ut_test_dev 2>/dev/null");
+    system("mkdir -p /mnt/data/ut_validate_mnt 2>/dev/null");
+    system("mkdir -p /data/service/el1/public/pc_encryption_extension_service"
+           "/volume/crypt/ut_validate_pcenc 2>/dev/null");
 }
 
 void StorageDaemonProviderTest::TearDown(void)
@@ -185,7 +196,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_PermissionInvalid_
     EXPECT_EQ(result, E_PERMISSION_DENIED);
     result = storageDaemonProviderTest_->CreateRecoverKey(100, 1, {100}, {100});
     EXPECT_EQ(result, E_PERMISSION_DENIED);
-    result = storageDaemonProviderTest_->SetRecoverKey({100});
+    result = storageDaemonProviderTest_->SetRecoverKey({100}, false);
     EXPECT_EQ(result, E_PERMISSION_DENIED);
     std::vector<uint8_t> binaryData = {3, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0};
     StorageFileRawData fileRawData {
@@ -306,7 +317,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_PermissionInvalid_
     EXPECT_EQ(result, E_PERMISSION_DENIED);
     result = storageDaemonProviderTest_->FormatVolume("path", "type", "/dev/disk", "get", 1);
     EXPECT_EQ(result, E_PERMISSION_DENIED);
-    result = storageDaemonProviderTest_->Check("path", "type");
+    result = storageDaemonProviderTest_->Check("path", "type", true);
     EXPECT_EQ(result, E_PERMISSION_DENIED);
     result = storageDaemonProviderTest_->Repair("path", "type");
     EXPECT_EQ(result, E_PERMISSION_DENIED);
@@ -349,7 +360,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_PermissionInvalid_
     EXPECT_EQ(storageDaemonProviderTest_->Unmount("path", "type", true), E_NOT_SUPPORT);
     EXPECT_EQ(storageDaemonProviderTest_->QueryCDStatus("path", maxVolume), E_NOT_SUPPORT);
     EXPECT_EQ(storageDaemonProviderTest_->FormatVolume("path", "type", "/dev/disk", "gpt", 1), E_NOT_SUPPORT);
-    EXPECT_EQ(storageDaemonProviderTest_->Check("path", "type"), E_NOT_SUPPORT);
+    EXPECT_EQ(storageDaemonProviderTest_->Check("path", "type", true), E_NOT_SUPPORT);
     EXPECT_EQ(storageDaemonProviderTest_->Repair("path", "type"), E_NOT_SUPPORT);
     EXPECT_EQ(storageDaemonProviderTest_->SetLabel("path", "type", "label"), E_NOT_SUPPORT);
     EXPECT_EQ(storageDaemonProviderTest_->ReadMetadata("path", uuid, type, label), E_NOT_SUPPORT);
@@ -1105,7 +1116,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_SetRecoverKey_001,
                                              0x98, 0x76, 0x54, 0x32, 0x10, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
                                              0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00};
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
-    int32_t result = storageDaemonProviderTest_->SetRecoverKey(testKey_32);
+    int32_t result = storageDaemonProviderTest_->SetRecoverKey(testKey_32, false);
     EXPECT_EQ(result, E_OK);
     GTEST_LOG_(INFO) << "StorageDaemonProviderTest_SetRecoverKey_001 end";
 }
@@ -2517,12 +2528,16 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_GetDqBlkSpacesByUi
     std::vector<int32_t> uids{1000, 999999};
     std::vector<NextDqBlk> dqBlks;
     auto ret = storageDaemonProviderTest_->GetDqBlkSpacesByUids(uids, dqBlks);
+#ifdef ENABLE_EMULATOR
+    EXPECT_TRUE(ret == E_NOT_SUPPORT);
+#else
     EXPECT_TRUE(ret == E_OK);
+#endif
     uids.erase(std::remove(uids.begin(), uids.end(), 999999), uids.end());
-    #ifdef ENABLE_EMULATOR
+#ifdef ENABLE_EMULATOR
     ret = storageDaemonProviderTest_->GetDqBlkSpacesByUids(uids, dqBlks);
-    EXPECT_TRUE(ret == E_OK);
-    #endif
+    EXPECT_TRUE(ret == E_NOT_SUPPORT);
+#endif
     GTEST_LOG_(INFO) << "StorageDaemonProviderTest_GetDqBlkSpacesByUids_001 end";
 }
 
@@ -2684,12 +2699,12 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_Check_002, TestSiz
     SetCallingUid(DISK_MANAGER_UID);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
 #ifdef EXTERNAL_STORAGE_MANAGER
-    EXPECT_EQ(storageDaemonProviderTest_->Check("", "ext4"), E_PARAMS_INVALID);
-    EXPECT_EQ(storageDaemonProviderTest_->Check("/dev/block/ut_test_dev", ""), E_PARAMS_INVALID);
-    EXPECT_EQ(storageDaemonProviderTest_->Check("/dev/block/ut_test_dev", "ext4"), E_OK);
-    storageDaemonProviderTest_->Check("/dev/block/ut_test_dev", "vfat");
+    EXPECT_EQ(storageDaemonProviderTest_->Check("", "ext4", false), E_PARAMS_INVALID);
+    EXPECT_EQ(storageDaemonProviderTest_->Check("/dev/block/ut_test_dev", "", false), E_PARAMS_INVALID);
+    EXPECT_EQ(storageDaemonProviderTest_->Check("/dev/block/ut_test_dev", "ext4", false), E_OK);
+    storageDaemonProviderTest_->Check("/dev/block/ut_test_dev", "vfat", false);
 #else
-    EXPECT_EQ(storageDaemonProviderTest_->Check("", "ext4"), E_NOT_SUPPORT);
+    EXPECT_EQ(storageDaemonProviderTest_->Check("", "ext4", false), E_NOT_SUPPORT);
 #endif
 }
 
@@ -2784,7 +2799,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateBlockDevic
 
 /**
  * @tc.name: StorageDaemonProviderTest_CreateDmLinear_001
- * @tc.desc: Verify CreateDmLinear returns E_PERMISSION_DENIED when calling uid is not DISK_MANAGER_UID.
+ * @tc.desc: Verify CreateDmLinear returns E_PERMISSION_DENIED when calling appUid is not DISK_MANAGER_UID.
  * @tc.type: FUNC
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CreateDmLinear_001, TestSize.Level1)
@@ -3245,7 +3260,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_GetBlockInfoByType
 
 /**
  * @tc.name: StorageDaemonProviderTest_MountCloudDiskFuse_001
- * @tc.desc: Verify the MountCloudDiskFuse function with valid uid and valid params.
+ * @tc.desc: Verify the MountCloudDiskFuse function with valid appUid and valid params.
  * @tc.type: FUNC
  * @tc.require: AR000H09L6
  */
@@ -3267,7 +3282,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_MountCloudDiskFuse
 
 /**
  * @tc.name: StorageDaemonProviderTest_MountCloudDiskFuse_002
- * @tc.desc: Verify the MountCloudDiskFuse function with invalid uid.
+ * @tc.desc: Verify the MountCloudDiskFuse function with invalid appUid.
  * @tc.type: FUNC
  * @tc.require: AR000H09L6
  */
@@ -3286,7 +3301,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_MountCloudDiskFuse
 
 /**
  * @tc.name: StorageDaemonProviderTest_UMountCloudDiskFuse_001
- * @tc.desc: Verify the UMountCloudDiskFuse function with valid uid and valid params.
+ * @tc.desc: Verify the UMountCloudDiskFuse function with valid appUid and valid params.
  * @tc.type: FUNC
  * @tc.require: AR000H09L6
  */
@@ -3307,7 +3322,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_UMountCloudDiskFus
 
 /**
  * @tc.name: StorageDaemonProviderTest_UMountCloudDiskFuse_002
- * @tc.desc: Verify the UMountCloudDiskFuse function with invalid uid.
+ * @tc.desc: Verify the UMountCloudDiskFuse function with invalid appUid.
  * @tc.type: FUNC
  * @tc.require: AR000H09L6
  */
@@ -3567,8 +3582,71 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_OpticalCreateIsoIm
 }
 
 /**
+ * @tc.name: StorageDaemonProviderTest_ValidateMountPath_001
+ * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path exists → E_OK (Check1 A=true + Check3 A=true)
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_001, TestSize.Level0)
+{
+    std::string verifiedPath;
+    EXPECT_EQ(StorageDaemonProvider::ValidateMountPath("/mnt/data/ut_validate_mnt", verifiedPath), E_OK);
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_ValidateMountPath_002
+ * @tc.desc: ValidateMountPath with PC_ENC prefix, path exists → E_OK (Check1 A=false,B=true + Check3 A=false,B=true)
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_002, TestSize.Level0)
+{
+    std::string verifiedPath;
+    std::string path = "/data/service/el1/public/pc_encryption_extension_service/volume/crypt/ut_validate_pcenc";
+    EXPECT_EQ(StorageDaemonProvider::ValidateMountPath(path, verifiedPath), E_OK);
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_ValidateMountPath_003
+ * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path not exist → E_PARAMS_INVALID
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_003, TestSize.Level0)
+{
+    std::string verifiedPath;
+    EXPECT_EQ(StorageDaemonProvider::ValidateMountPath("/mnt/data/ut_validate_notexist", verifiedPath),
+              E_PARAMS_INVALID);
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_ValidateMountPath_004
+ * @tc.desc: ValidateMountPath with PC_ENC prefix, path not exist → E_OK
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_004, TestSize.Level0)
+{
+    std::string verifiedPath;
+    std::string path = "/data/service/el1/public/pc_encryption_extension_service/volume/crypt/ut_validate_notexist";
+    EXPECT_EQ(StorageDaemonProvider::ValidateMountPath(path, verifiedPath), E_OK);
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_ValidateMountPath_005
+ * @tc.desc: ValidateMountPath with invalid prefix → E_PARAMS_INVALID (Check1 A=false,B=false)
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_005, TestSize.Level0)
+{
+    std::string verifiedPath;
+    EXPECT_EQ(StorageDaemonProvider::ValidateMountPath("/invalid/path", verifiedPath), E_PARAMS_INVALID);
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_ValidateMountPath_006
+ * @tc.desc: ValidateMountPath with empty string → E_PARAMS_INVALID
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_006, TestSize.Level0)
+{
+    std::string verifiedPath;
+    EXPECT_EQ(StorageDaemonProvider::ValidateMountPath("", verifiedPath), E_PARAMS_INVALID);
+}
+
+/**
  * @tc.name: StorageDaemonProviderTest_MountUdmfClipFuse_001
- * @tc.desc: Verify the MountUdmfClipFuse function with valid uid and valid params.
+ * @tc.desc: Verify the MountUdmfClipFuse function with valid appUid and valid params.
  * @tc.type: FUNC
  * @tc.require: 20260807938859
  */
@@ -3630,7 +3708,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_MountUdmfClipFuse_
 
 /**
  * @tc.name: StorageDaemonProviderTest_MountUdmfClipFuse_004
- * @tc.desc: Verify the MountUdmfClipFuse function with invalid uid.
+ * @tc.desc: Verify the MountUdmfClipFuse function with invalid appUid.
  * @tc.type: FUNC
  * @tc.require: 20260807938859
  */
@@ -3712,7 +3790,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_UMountUdmfClipFuse
 
 /**
  * @tc.name: StorageDaemonProviderTest_UMountUdmfClipFuse_003
- * @tc.desc: Verify the UMountUdmfClipFuse function with invalid uid.
+ * @tc.desc: Verify the UMountUdmfClipFuse function with invalid appUid.
  * @tc.type: FUNC
  * @tc.require: 20260807938859
  */
@@ -3766,5 +3844,41 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_UMountUdmfClipFuse
     OHOS::ForceRemoveDirectory(path);
     GTEST_LOG_(INFO) << "StorageDaemonProviderTest_UMountUdmfClipFuse_005 end";
 }
+
+#ifdef DISK_MANAGER
+/**
+ * @tc.name: StorageDaemonProviderTest_GetDiskPowerCycleCount_001
+ * @tc.desc: GetDiskPowerCycleCount with wrong uid returns E_PERMISSION_DENIED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_GetDiskPowerCycleCount_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_GetDiskPowerCycleCount_001 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    uint64_t count = 0;
+    int32_t ret = storageDaemonProviderTest_->GetDiskPowerCycleCount("nvme0n1", count);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_GetDiskPowerCycleCount_001 end";
+}
+/**
+ * @tc.name: StorageDaemonProviderTest_GetDiskPowerOnHours_001
+ * @tc.desc: GetDiskPowerOnHours with wrong uid returns E_PERMISSION_DENIED.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_GetDiskPowerOnHours_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_GetDiskPowerOnHours_001 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    uint64_t hours = 0;
+    int32_t ret = storageDaemonProviderTest_->GetDiskPowerOnHours("nvme0n1", hours);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_GetDiskPowerOnHours_001 end";
+}
+#endif
+
 } // namespace StorageDaemon
 } // namespace OHOS

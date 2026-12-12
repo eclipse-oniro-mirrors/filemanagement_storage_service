@@ -17,14 +17,18 @@
 #include "utils/volume_op_diag.h"
 
 #include <cerrno>
+#include <cinttypes>
 #include <cstdint>
 #include <cstdlib>
 #include <dirent.h>
 #include <fcntl.h>
 #include <fstream>
 #include <filesystem>
+#include <linux/stat.h>
 #include <regex>
+#include <string_view>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include "file_ex.h"
@@ -34,7 +38,6 @@
 #include "string_ex.h"
 #include "utils/storage_radar.h"
 #include "utils/string_utils.h"
-#include "utils/hi_audit.h"
 #ifdef USE_LIBRESTORECON
 #include "policycoreutils.h"
 #endif
@@ -58,13 +61,13 @@ constexpr int32_t MAX_STATISTICS_FILES_NUMBER = 5120000;
 constexpr const char *MOUNT_POINT_INFO = "/proc/mounts";
 #define RGM_MANAGER_PATH_DEF  "/data/service/el1/public/rgm_manager/data"
 #define RGM_STATE_PRE_DEF "virt_service.rgm_state."
-const std::string CONTAINER_HMOS = "rgm_hmos";
-const std::string CONTAINER_LINUX = "rgm_linux";
-const std::string VM_LINUX = "rgm_openEuler";
-const std::string EL_RGM_MANAGER_PATH = "/data/service/el1/public/vm_manager";
-const std::string RGM_MANAGER_PATH = RGM_MANAGER_PATH_DEF;
-const std::string DROP_ENCRYPT_DENTRY_PATH = "/proc/sys/vm/drop_encrypt_dentry";
-const std::string DROP_ENCRYPT_DENTRY_VALUE = "1";
+constexpr const char *CONTAINER_HMOS = "rgm_hmos";
+constexpr const char *CONTAINER_LINUX = "rgm_linux";
+constexpr const char *VM_LINUX = "rgm_openEuler";
+constexpr std::string_view EL_RGM_MANAGER_PATH = "/data/service/el1/public/vm_manager";
+constexpr std::string_view RGM_MANAGER_PATH = RGM_MANAGER_PATH_DEF;
+constexpr const char *DROP_ENCRYPT_DENTRY_PATH = "/proc/sys/vm/drop_encrypt_dentry";
+constexpr const char *DROP_ENCRYPT_DENTRY_VALUE = "1";
 constexpr uint32_t OVER_LOOP_FIRST_ALERT_THRESHOLD = 1000;
 constexpr uint32_t OVER_LOOP_SECOND_ALERT_THRESHOLD = 2000;
 constexpr uint32_t OVER_LOOP_COUNT_GROW_CAP = 3000;
@@ -1129,6 +1132,32 @@ void TraverseDirUevent(const std::string &path, bool flag)
     (void)closedir(dir);
 }
 
+static bool IsPathMountedByStatx(const std::string &path)
+{
+    struct statx stx;
+    errno_t memsetRet = memset_s(&stx, sizeof(stx), 0, sizeof(stx));
+    if (memsetRet != EOK) {
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< memset_s failed, ret=%{public}d", memsetRet);
+        return false;
+    }
+    if (syscall(SYS_statx, AT_FDCWD, path.c_str(), 0, STATX_BASIC_STATS, &stx) != 0) {
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< statx failed, errno=%{public}d", errno);
+        return false;
+    }
+    if ((stx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) == 0) {
+        LOGE("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT FAILED <<< STATX_ATTR_MOUNT_ROOT not supported, "
+            "attributesMask=%{public}" PRIu64, static_cast<uint64_t>(stx.stx_attributes_mask));
+        return false;
+    }
+    if ((stx.stx_attributes & STATX_ATTR_MOUNT_ROOT) == 0) {
+        LOGD("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT SUCCESS <<< path is not mounted, "
+            "attributes=%{public}" PRIu64, static_cast<uint64_t>(stx.stx_attributes));
+        return false;
+    }
+    LOGW("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT SUCCESS <<< path is mounted");
+    return true;
+}
+
 bool IsPathMounted(std::string &path)
 {
     if (path.empty()) {
@@ -1136,6 +1165,9 @@ bool IsPathMounted(std::string &path)
     }
     if (path.back() == '/') {
         path.pop_back();
+    }
+    if (IsPathMountedByStatx(path)) {
+        return true;
     }
     std::ifstream inputStream(MOUNT_POINT_INFO, std::ios::in);
     if (!inputStream.is_open()) {

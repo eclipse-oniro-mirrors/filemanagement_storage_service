@@ -784,10 +784,10 @@ int MtpFileSystem::SetupFileAttributes(const char *path, const MtpFsTypeFile *fi
     buf->st_ino = file->Id();
     uint64_t size = file->Size();
 
-    const MtpFsTypeTmpFile *tmpFile = tmpFilesPool_.GetFile(std::string(path));
-    if (tmpFile != nullptr) {
+    std::string tmpPath;
+    if (tmpFilesPool_.GetTmpPath(std::string(path), tmpPath)) {
         struct stat tmpStat;
-        if (stat(tmpFile->PathTmp().c_str(), &tmpStat) == 0) {
+        if (stat(tmpPath.c_str(), &tmpStat) == 0) {
             size  = (size  == 0) ? static_cast<uint64_t>(tmpStat.st_size) : size;
         }
     }
@@ -1568,6 +1568,11 @@ void MtpFileSystem::HandleObjectInfoChanged(uint32_t handleId)
 MtpFsTmpFilesPool* MtpFileSystem::GetTempFilesPool()
 {
     return &tmpFilesPool_;
+}
+
+std::mutex& MtpFileSystem::GetFuseMutex()
+{
+    return fuseMutex_;
 }
 
 void MtpFileSystem::InitCurrentUidAndCacheMap()

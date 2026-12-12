@@ -51,7 +51,7 @@ std::condition_variable MtpFsDevice::eventCon_;
 std::mutex MtpFsDevice::eventMutex_;
 std::mutex MtpFsDevice::setMutex_;
 std::set<std::string> MtpFsDevice::removingFileSet_;
-static const std::string NO_ERROR_PATH = "/FileManagerExternalStorageReadOnlyFlag";
+static constexpr const char *NO_ERROR_PATH = "/FileManagerExternalStorageReadOnlyFlag";
 using namespace OHOS::StorageService;
 
 namespace {
@@ -332,14 +332,16 @@ void MtpFsDevice::Disconnect()
 uint64_t MtpFsDevice::StorageTotalSize()
 {
     std::unique_lock<std::mutex> lock(deviceMutex_);
-    if (device_ != nullptr) {
-        int ret = LIBMTP_Get_Storage(device_, 0);
-        if (ret < 0) {
-            LOGE("Failed to refresh storage");
-            StorageRadar::ReportMtpResult("StorageTotalSize::LIBMTP_Get_Storage", GetMainMtpErrorCode(), "NA");
-            DumpLibMtpErrorStack();
-            return 0;
-        }
+    if (device_ == nullptr) {
+        LOGE("Device is null");
+        return 0;
+    }
+    int ret = LIBMTP_Get_Storage(device_, 0);
+    if (ret < 0) {
+        LOGE("Failed to refresh storage");
+        StorageRadar::ReportMtpResult("StorageTotalSize::LIBMTP_Get_Storage", GetMainMtpErrorCode(), "NA");
+        DumpLibMtpErrorStack();
+        return 0;
     }
     if (device_->storage == nullptr) {
         LOGW("No storage available after refresh");
@@ -362,6 +364,13 @@ uint64_t MtpFsDevice::StorageFreeSize()
     std::unique_lock<std::mutex> lock(deviceMutex_);
     if (device_ == nullptr) {
         LOGE("Device is null");
+        return 0;
+    }
+    int ret = LIBMTP_Get_Storage(device_, 0);
+    if (ret < 0) {
+        LOGE("Failed to refresh storage");
+        StorageRadar::ReportMtpResult("StorageFreeSize::LIBMTP_Get_Storage", GetMainMtpErrorCode(), "NA");
+        DumpLibMtpErrorStack();
         return 0;
     }
     if (device_->storage == nullptr) {
@@ -1090,11 +1099,14 @@ int MtpFsDevice::FilePushAsync(const std::string src, const std::string dst)
     LOGI("FilePushAsync enter");
     MtpFileSystem& mtpFs = MtpFileSystem::GetInstance();
     MtpFsTmpFilesPool* filesPool = mtpFs.GetTempFilesPool();
-    std::thread([this, src, dst, filesPool]() {
+    std::thread([this, src, dst, filesPool, &mtpFs]() {
         LOGI("Start async push to mtp device.");
         int ret = FilePush(src, dst);
         SetUploadRecord(dst, (ret == E_OK) ? "success" : "fail");
-        filesPool->RemoveFile(dst);
+        {
+            std::lock_guard<std::mutex> lock(mtpFs.GetFuseMutex());
+            filesPool->RemoveFile(dst);
+        }
         auto unlinkRet = ::unlink(src.c_str());
         if (unlinkRet != E_OK) {
             LOGE("MtpFileSystem: FilePushAsync unlink error, errno=%{public}d", unlinkRet);

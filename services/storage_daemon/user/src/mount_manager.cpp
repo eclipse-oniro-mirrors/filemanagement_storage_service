@@ -29,6 +29,7 @@
 #include "utils/file_utils.h"
 #include "utils/mount_argument_utils.h"
 #include "utils/string_utils.h"
+#include "utils/test_fault_injection.h"
 #include "user/user_path_resolver.h"
 #include "user/system_mount_manager.h"
 
@@ -39,9 +40,7 @@ using namespace std;
 #define HMDFS_IOC_FORBID_OPEN _IO(HMDFS_IOC, 12)
 using namespace OHOS::StorageService;
 constexpr int32_t PATH_MAX_FOR_LINK = 4096;
-constexpr int32_t DEFAULT_USERID = 100;
 constexpr int32_t ERROR_FILE_NOT_FOUND = 22;
-const std::string CONSTRAINT = "constraint.distributed.transmission.outgoing";
 MountManager &MountManager::GetInstance()
 {
     static MountManager instance_;
@@ -512,6 +511,7 @@ int32_t MountManager::MountFileSystem(int32_t userId)
         LOGE("[L2:MountManager] MountFileSystem: <<< EXIT FAILED <<< MountHmdfs failed, ret=%{public}d", ret);
         return ret;
     }
+    FAULT_POINT("mount_file_system_after_hmdfs");
     MountSharefs(userId);
     MountAppdata(userId, false);
     LOGI("[L2:MountManager] MountFileSystem: <<< EXIT SUCCESS <<< userId=%{public}d", userId);
@@ -622,7 +622,7 @@ int32_t MountManager::UmountByUser(int32_t userId)
             res = unMount;
         }
     }
-
+    FAULT_POINT("umount_by_user_before_cloud");
     LOGI("[L2:MountManager] UmountByUser: umount cloud mount point start.");
     int32_t cloudUMount = SystemMountManager::GetInstance().UMountCloudByUserId(userId);
     res = (cloudUMount != E_OK) ? cloudUMount : res;
@@ -926,29 +926,6 @@ bool MountManager::MediaFuseDirFlag(const std::string &path)
     return false;
 }
 
-void MountManager::GetAllUserId(std::vector<int32_t> &userIds)
-{
-    const std::string path(APP_EL1_PATH);
-    if (!DirExist(path)) {
-        return;
-    }
-    std::error_code iterEc;
-    for (const auto &entry : filesystem::directory_iterator(path, iterEc)) {
-        if (!entry.is_directory()) {
-            continue;
-        }
-        std::string subPath = entry.path().filename().string();
-        if (!StringIsNumber(subPath)) {
-            continue;
-        }
-        int32_t userId = atoi(subPath.c_str());
-        if (userId < DEFAULT_USERID) {
-            continue;
-        }
-        userIds.push_back(userId);
-    }
-}
-
 bool MountManager::DirExist(const std::string &dir)
 {
     filesystem::path filePath(dir);
@@ -1017,9 +994,10 @@ int32_t MountManager::PrepareAppdataDir(int32_t userId)
 {
     LOGI("[L2:MountManager] PrepareAppdataDir: >>> ENTER <<< userId=%{public}d", userId);
     HiAudit::GetInstance().WriteStart("PrepareAppdataDir", "userId=" + std::to_string(userId));
+    FAULT_POINT("prepare_app_data_dir_entry");
     if (userId == 0) {
         std::vector<int32_t> userIds;
-        GetAllUserId(userIds);
+        GetAllUserIds(userIds);
         if (userIds.empty()) {
             LOGI("[L2:MountManager] PrepareAppdataDir: <<< EXIT SUCCESS <<< userIds empty");
             HiAudit::GetInstance().WriteEnd("PrepareAppdataDir", E_OK, "userIds empty");

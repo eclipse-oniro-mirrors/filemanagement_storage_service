@@ -45,7 +45,7 @@ using CloudListener = StorageDaemon::StorageDaemonProvider::SystemAbilityStatusC
 
 #ifdef EXTERNAL_STORAGE_MANAGER
 const int CONFIG_PARAM_NUM = 6;
-static const std::string CONFIG_PTAH = "/system/etc/storage_daemon/disk_config";
+static constexpr const char *CONFIG_PTAH = "/system/etc/storage_daemon/disk_config";
 
 static bool ParasConfig(StorageDaemon::DiskManager &dm)
 {
@@ -83,7 +83,7 @@ static bool ParasConfig(StorageDaemon::DiskManager &dm)
             continue;
         }
 
-        auto label = *(++it);
+        ++it;
         if (*(++it) != "flag") {
             LOGE("Invalids config line: no flag");
             continue;
@@ -91,7 +91,7 @@ static bool ParasConfig(StorageDaemon::DiskManager &dm)
 
         it++;
         int flag = std::atoi((*it).c_str());
-        auto diskConfig =  std::make_shared<StorageDaemon::DiskConfig>(sysPattern, label, flag);
+        auto diskConfig =  std::make_shared<StorageDaemon::DiskConfig>(sysPattern, flag);
         dm.AddDiskConfig(diskConfig);
     }
 

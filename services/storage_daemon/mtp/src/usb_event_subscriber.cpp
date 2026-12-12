@@ -14,7 +14,6 @@
  */
 
 #include "mtp/usb_event_subscriber.h"
-#include <libmtp.h>
 #include <unistd.h>
 #include "mtp/mtp_device_monitor.h"
 #include "storage_service_errno.h"
@@ -27,10 +26,23 @@ constexpr const char *DEV_ADDRESS_KEY = "devAddress";
 constexpr const char *DEV_VENDOR_ID_KEY = "vendorId";
 constexpr const char *DEV_PRODUCT_ID_KEY = "productId";
 constexpr const char *DEV_CLASS_KEY = "clazz";
+constexpr int USB_CLASS_PER_INTERFACE = 0x00;
+constexpr int USB_CLASS_COMM = 0x02;
 constexpr int USB_CLASS_IMAGE = 6;
-constexpr int USB_CLASS_VENDOR_SPEC = 255;
 constexpr int USB_CLASS_PRINTER = 0x07;
+constexpr int USB_CLASS_MISCELLANEOUS = 0xEF;
+constexpr int USB_CLASS_VENDOR_SPEC = 255;
+constexpr int MTP_MIN_ENDPOINT_COUNT = 3;
 std::atomic<bool> UsbEventSubscriber::isPtp_ = true;
+
+bool UsbEventSubscriber::IsPossibleMtpDeviceClass(uint8_t deviceClass)
+{
+    // Whitelist mirrors libmtp libusb1-glue.c: per-interface, COMM, PTP (Still Image),
+    // miscellaneous, vendor-specific. Filters out clearly non-MTP devices before dlopen.
+    return deviceClass == USB_CLASS_PER_INTERFACE || deviceClass == USB_CLASS_COMM ||
+           deviceClass == USB_CLASS_IMAGE || deviceClass == USB_CLASS_MISCELLANEOUS ||
+           deviceClass == USB_CLASS_VENDOR_SPEC;
+}
 
 UsbEventSubscriber::UsbEventSubscriber(const EventFwk::CommonEventSubscribeInfo &info)
     : EventFwk::CommonEventSubscriber(info)
@@ -155,6 +167,13 @@ bool UsbEventSubscriber::CheckMtpInterface(const cJSON* iface)
     if (clazz != nullptr && cJSON_IsNumber(clazz) && clazz->valueint) {
         const int ifaceClazz = clazz->valueint;
         if (ifaceClazz == USB_CLASS_IMAGE || ifaceClazz == USB_CLASS_VENDOR_SPEC) {
+            cJSON* endpoints = cJSON_GetObjectItemCaseSensitive(iface, "endpoints");
+            int epCount = (endpoints != nullptr && cJSON_IsArray(endpoints)) ? cJSON_GetArraySize(endpoints) : 0;
+            if (epCount < MTP_MIN_ENDPOINT_COUNT) {
+                LOGE("[L2:UsbEventSubscriber] CheckMtpInterface: class=%{public}d matched but endpoint "
+                    "count=%{public}d < %{public}d, not MTP interface", ifaceClazz, epCount, MTP_MIN_ENDPOINT_COUNT);
+                return false;
+            }
             LOGD("[L2:UsbEventSubscriber] CheckMtpInterface: <<< EXIT SUCCESS <<< MTP interface found by class");
             return true;
         }
@@ -291,6 +310,12 @@ bool UsbEventSubscriber::ShouldHandleMtpDevice(const std::string &usbInfo, Devic
     if (!ParseMtpDeviceIds(usbJson, deviceClass, vendorId, productId)) {
         LOGE("[L2:UsbEventSubscriber] ShouldHandleMtpDevice: ParseMtpDeviceIds failed, set deviceType to UNKNOWN");
         cJSON_Delete(usbJson);
+        return false;
+    }
+
+    if (!shouldHandle && !IsPossibleMtpDeviceClass(deviceClass)) {
+        cJSON_Delete(usbJson);
+        LOGI("[L2:UsbEventSubscriber] ShouldHandleMtpDevice: <<< EXIT SUCCESS <<< device class not in MTP whitelist");
         return false;
     }
 

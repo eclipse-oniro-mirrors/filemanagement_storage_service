@@ -16,8 +16,10 @@
 #include <chrono>
 #include <climits>
 #include <fcntl.h>
+#include <fstream>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <sstream>
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <thread>
@@ -31,6 +33,28 @@ namespace OHOS {
 namespace StorageDaemon {
 using namespace testing;
 using namespace testing::ext;
+
+namespace {
+// Reads /proc/mounts to observe the real kernel mount state in test assertions.
+bool IsPathReallyMounted(const std::string &path)
+{
+    std::ifstream inputStream("/proc/mounts", std::ios::in);
+    if (!inputStream.is_open()) {
+        return false;
+    }
+    std::string line;
+    while (std::getline(inputStream, line)) {
+        std::stringstream ss(line);
+        std::string dev;
+        std::string mnt;
+        ss >> dev >> mnt;
+        if (mnt == path) {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
 
 class TestOperator : public IVolumeOperator {
 public:
@@ -55,6 +79,8 @@ void ExtIVolumeOperatorTest::SetUpTestCase(void)
 {
     testDir_ = "/mnt/data/external/ext_vol_op_test_" + std::to_string(getpid());
     mkdir(testDir_.c_str(), S_IRWXU | S_IRWXG | S_IXOTH);
+    system("mkdir -p /data/service/el1/public/pc_encryption_extension_service"
+           "/volume/crypt 2>/dev/null");
 }
 
 void ExtIVolumeOperatorTest::TearDownTestCase(void)
@@ -223,6 +249,16 @@ HWTEST_F(ExtIVolumeOperatorTest, Mount_Success, TestSize.Level1)
     rmdir(path.c_str());
 }
 
+HWTEST_F(ExtIVolumeOperatorTest, Mount_PcEncPrefix_Success, TestSize.Level1)
+{
+    std::string path = "/data/service/el1/public/pc_encryption_extension_service"
+                       "/volume/crypt/pc_enc_mount_test";
+    EXPECT_CALL(*op_, DoMount(_, _, _, _)).WillOnce(Return(E_OK));
+    int32_t ret = op_->Mount("/dev/block/mock_dev", path, 0);
+    EXPECT_EQ(ret, E_OK);
+    rmdir(path.c_str());
+}
+
 HWTEST_F(ExtIVolumeOperatorTest, Unmount_EmptyPath, TestSize.Level1)
 {
     int32_t ret = op_->Unmount("", "", false);
@@ -283,6 +319,29 @@ HWTEST_F(ExtIVolumeOperatorTest, EnsureMountPath_DirAlreadyExists, TestSize.Leve
 
     int32_t ret = dummy.EnsureMountPath(path);
     EXPECT_EQ(ret, E_OK);
+    struct stat st;
+    EXPECT_EQ(stat(path.c_str(), &st), 0);
+    EXPECT_TRUE(S_ISDIR(st.st_mode));
+    rmdir(path.c_str());
+}
+
+HWTEST_F(ExtIVolumeOperatorTest, EnsureMountPath_ResidualMount_DetachedBeforeRemove, TestSize.Level1)
+{
+    TestOperator dummy;
+    std::string path = testDir_ + "/residual_mount";
+    mkdir(path.c_str(), S_IRWXU | S_IRWXG | S_IXOTH);
+    int mret = mount("tmpfs", path.c_str(), "tmpfs", 0, "size=1M");
+    if (mret != 0) {
+        rmdir(path.c_str());
+        GTEST_SKIP() << "mount tmpfs failed, skipping residual mount test";
+    }
+
+    // Without the pre-remove umount2(MNT_DETACH), remove() hits EBUSY and this
+    // returns E_SYS_KERNEL_ERR, which is exactly the re-plug mount failure.
+    int32_t ret = dummy.EnsureMountPath(path);
+    EXPECT_EQ(ret, E_OK);
+    EXPECT_FALSE(IsPathReallyMounted(path)); // residual layer is detached, not stacked
+
     struct stat st;
     EXPECT_EQ(stat(path.c_str(), &st), 0);
     EXPECT_TRUE(S_ISDIR(st.st_mode));

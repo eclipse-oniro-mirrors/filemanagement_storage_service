@@ -12,10 +12,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef STORAGE_DAEMON_UTILS_DISK_H
-#define STORAGE_DAEMON_UTILS_DISK_H
+#ifndef OHOS_STORAGE_DAEMON_DISK_COMMON_UTILS_H
+#define OHOS_STORAGE_DAEMON_DISK_COMMON_UTILS_H
 
 #include <string>
+#include <vector>
 
 #include <sys/types.h>
 
@@ -37,11 +38,14 @@ struct ScsiCmdInfo {
 
 bool IsAcceptableUuid(const std::string &uuid);
 int GetMaxVolume(dev_t device);
+bool HasUtilLinuxKeyword(const std::vector<std::string> &output);
+std::vector<std::string> BuildBlkidCmd(bool isUtilLinux, const std::string &type, const std::string &devPath);
 std::string GetBlkidData(const std::string &devPath, const std::string &type);
 std::string GetBlkidDataByCmd(std::vector<std::string> &cmd);
 std::string DiskType2Str(uint8_t diskType);
 std::string GetCDType(const std::string &diskPath);
 std::string GetOpticalDriveType(const std::string &diskPath);
+std::string GetUdfRev(const std::string &diskPath);
 int SendScsiCmd(int fd, const ScsiCmdInfo &cmdInfo);
 int SendScsiCmd(int fd, const ScsiCmdInfo &cmdInfo, uint8_t *senseBuf, int senseBufLen);
 int SendScsiCmdByPath(const std::string &diskPath, uint8_t *cdb, int cdbLen, uint8_t *buf, int len);
@@ -54,11 +58,12 @@ int GetCdTotalCapacity(int fd, int64_t &cdTotalCapacity);
 int GetDiscUsedCapacity(int fd, int64_t totalSize, int64_t &discUsedCapacity);
 int GetDvdTotalCapacity(int fd, int64_t &dvdTotalCapacity);
 int GetDvdConfiguration(int fd, int &dvdMedia);
-int GetBdTotalCapacity(int fd, int64_t &bdTotalCapacity);
+int GetReadCapacitySize(int fd, int64_t &bdCapacity);
+int GetBdTrackCapacity(int fd, int64_t &bdTotalCapacity, int64_t &bdUsedCapacity);
 std::string GetScsiBusNum(const std::string &sysPath);
 std::string GetOddDriverType(const std::string &sysPath);
 bool CheckUuidInvalid(const std::string &uuid);
-} // namespace STORAGE_DAEMON
+} // namespace StorageDaemon
 } // namespace OHOS
 
-#endif // STORAGE_DAEMON_UTILS_DISK_H
+#endif // OHOS_STORAGE_DAEMON_DISK_COMMON_UTILS_H

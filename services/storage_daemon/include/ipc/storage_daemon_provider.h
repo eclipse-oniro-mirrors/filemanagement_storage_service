@@ -74,7 +74,7 @@ public:
                                      uint32_t userType,
                                      const std::vector<uint8_t> &token,
                                      const std::vector<uint8_t> &secret) override;
-    virtual int32_t SetRecoverKey(const std::vector<uint8_t> &key) override;
+    int32_t SetRecoverKey(const std::vector<uint8_t> &key, bool needMountPath) override;
 
     // app file share api
     virtual int32_t CreateShareFile(const StorageFileRawData &rawData,
@@ -171,7 +171,8 @@ public:
                                  const std::string &partitionType,
                                  const int32_t partitionNum) override;
     virtual int32_t Check(const std::string &devPath,
-                          const std::string &fsType) override;
+                          const std::string &fsType,
+                          bool autoFix) override;
     virtual int32_t Repair(const std::string &devPath,
                            const std::string &fsType) override;
     virtual int32_t SetLabel(const std::string &devPath,
@@ -213,6 +214,10 @@ public:
     virtual int32_t CreateDmLinear(const std::string &sourceDevPath,
                                    uint64_t startSector, uint64_t sectorCount,
                                    uint64_t &dmDev) override;
+    virtual int32_t GetBurnFileList(const std::string &srcDir, int32_t offset, int32_t pageSize,
+                                   std::vector<std::string> &fileList, bool &hasMore) override;
+    virtual int32_t GetDiskPowerCycleCount(const std::string &devName, uint64_t &powerCycleCount) override;
+    virtual int32_t GetDiskPowerOnHours(const std::string &devName, uint64_t &powerOnHours) override;
 
     class SystemAbilityStatusChangeListener : public OHOS::SystemAbilityStatusChangeStub {
     public:

@@ -29,7 +29,7 @@
 #include <unistd.h>
 #include "storage_service_log.h"
 #include "storage_service_errno.h"
-#include "utils/disk_utils.h"
+#include "disk_manager/disk/disk_common_utils.h"
 #include "utils/file_utils.h"
 #include "utils/volume_op_diag.h"
 
@@ -39,6 +39,7 @@ namespace OHOS {
 namespace StorageDaemon {
 
 constexpr const char *MOUNT_PATH_PREFIX = "/mnt/data/";
+constexpr const char *PC_ENC_MOUNT_PREFIX = "/data/service/el1/public/pc_encryption_extension_service";
 constexpr int32_t WAIT_MOUNT_TIMEOUT_S = 60;
 constexpr size_t SHA256_DIGEST_BIT_MASK = 0x0f;
 constexpr size_t SHA256_DIGEST_VERSION = 0x50;
@@ -63,6 +64,8 @@ int32_t IVolumeOperator::EnsureMountPath(const std::string& mountPath)
     struct stat statbuf;
     if (lstat(mountPath.c_str(), &statbuf) == 0) {
         LOGI("IVolumeOperator::EnsureMountPath path exists, removing");
+        int detachRet = umount2(mountPath.c_str(), MNT_DETACH);
+        LOGW("IVolumeOperator::EnsureMountPath pre-remove umount2 ret=%{public}d", detachRet);
         if (remove(mountPath.c_str()) != 0) {
             LOGE("IVolumeOperator::EnsureMountPath remove failed, errno=%{public}d", errno);
             return E_SYS_KERNEL_ERR;
@@ -157,7 +160,7 @@ int32_t IVolumeOperator::ValidateMountRequest(const std::string& devPath, const 
         LOGE("IVolumeOperator::Mount mountPath or mountData contains invalid content");
         return E_PARAMS_INVALID;
     }
-    if (mountPath.find(MOUNT_PATH_PREFIX) != 0) {
+    if (mountPath.find(MOUNT_PATH_PREFIX) != 0 && mountPath.find(PC_ENC_MOUNT_PREFIX) != 0) {
         LOGE("IVolumeOperator::Mount invalid mountPath prefix");
         return E_PARAMS_INVALID;
     }
@@ -224,9 +227,10 @@ static int32_t IsUsbInUse(int fd)
         return E_IOCTL_FAILED;
     }
     if (inUse) {
-        LOGI("IsUsbInUse: inUse=%{public}d", inUse);
+        LOGW("IsUsbInUse: inUse=%{public}d", inUse);
         return E_USB_IN_USE;
     }
+    LOGW("IsUsbInUse: inUse=%{public}d", inUse);
     return E_OK;
 }
 

@@ -15,6 +15,8 @@
 
 #include "storage/storage_monitor_service.h"
 
+#include <cerrno>
+#include <cstdlib>
 #include <sstream>
 #include <string>
 #include <ctime>
@@ -34,8 +36,30 @@
 #include "storage_service_errno.h"
 #include "storage_service_log.h"
 #include "storage_stats.h"
+#ifdef CDC_STORAGE
+#include "scan/storage_manager_scan.h"
+#endif
 
 using namespace OHOS::StorageService;
+
+namespace {
+bool SafeStrToInt64(const std::string &str, int64_t &result)
+{
+    errno = 0;
+    const char *start = str.c_str();
+    char *endptr = nullptr;
+    long long val = strtoll(start, &endptr, 10);
+    if (errno == ERANGE) {
+        return false;
+    }
+    if (endptr == start) {
+        val = 0;
+    }
+    result = static_cast<int64_t>(val);
+    return true;
+}
+} // namespace
+
 namespace OHOS {
 namespace StorageManager {
 constexpr int32_t ONE_MB = 1024 * 1024;
@@ -52,28 +76,22 @@ constexpr int32_t STORAGE_FIRST_STATIC_HOUR = 0;
 constexpr int32_t STORAGE_SECOND_STATIC_HOUR = 8;
 constexpr int32_t STORAGE_THIRD_STATIC_HOUR = 16;
 constexpr int32_t STORAGE_FIRST_STATIC_MINUTE = 0;
+#ifdef CDC_STORAGE
+constexpr int32_t CDC_STATISTICS_INTERVAL_MS = 60 * 60 * 1000; // 1h
+constexpr int32_t CDC_SCAN_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2h
+constexpr int32_t CDC_STATS_FIRST_DELAY_MS = 30 * 60 * 1000; // statistics first report at T+1.5h
+constexpr int32_t CDC_SCAN_LEAD_OFFSET_MS = 60 * 60 * 1000; // scan leads statistics by 1h
+#endif
 constexpr const char *STORAGE_ALERT_CLEANUP_PARAMETER = "const.storage_service.storage_alert_policy";
 constexpr const char *DEFAULT_PARAMS = "notify_l:500M/notify_m:2G/notify_h:10%/clean_l:750M/clean_m:5%/clean_h:12%";
 constexpr const char *STORAGE_ALERT_INODE_CLEANUP_PARAMETER = "const.storage_service.inode_alert_policy";
 constexpr const char *INODE_DEFAULT_PARAMS =
     "notify_l:25000/notify_m:100000/notify_h:10%/clean_l:37500/clean_m:5%/clean_h:12%";
-const std::string PUBLISH_SYSTEM_COMMON_EVENT = "ohos.permission.PUBLISH_SYSTEM_COMMON_EVENT";
-const std::string SMART_ACTION = "hicare.event.SMART_NOTIFICATION";
-const std::string TIMESTAMP_DAY = "persist.storage_manager.timestamp.day";
-const std::string TIMESTAMP_WEEK = "persist.storage_manager.timestamp.week";
-const std::string FAULT_ID_ONE = "845010021";
-const std::string FAULT_ID_TWO = "845010022";
-const std::string FAULT_ID_THREE = "845010023";
-const std::string FAULT_SUGGEST_THREE = "545010023";
-const std::string FAULT_ID_INODE_HIGH = "845010008";
-const std::string FAULT_ID_INODE_MEDIUM = "845010009";
-const std::string FAULT_ID_INODE_LOW = "845010010";
-const std::string FAULT_INODE_SUGGEST_HIGH = "545010008";
-const std::string FAULT_INODE_SUGGEST_MEDIUM = "545010009";
-const std::string FAULT_INODE_SUGGEST_LOW = "545010010";
-const std::string CLEAN_TYPE = "type";
-const std::string CLEAN_FREE = "free";
-const std::string CLEAN_TOTAL = "total";
+constexpr const char *PUBLISH_SYSTEM_COMMON_EVENT = "ohos.permission.PUBLISH_SYSTEM_COMMON_EVENT";
+constexpr const char *SMART_ACTION = "hicare.event.SMART_NOTIFICATION";
+constexpr const char *CLEAN_TYPE = "type";
+constexpr const char *CLEAN_FREE = "free";
+constexpr const char *CLEAN_TOTAL = "total";
 
 StorageMonitorService::StorageMonitorService() {}
 
@@ -128,6 +146,42 @@ void StorageMonitorService::StartEventHandler()
     runner->Run();
 }
 
+#ifdef CDC_STORAGE
+void StorageMonitorService::CdcHapAndSaStatisticsTimer()
+{
+    int64_t nowMs = static_cast<int64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
+    if (cdcLastHapSaMs_ == 0) {
+        cdcLastHapSaMs_ = nowMs + CDC_STATS_FIRST_DELAY_MS; // skip boot-time report, first report at T+1.5h
+        return;
+    }
+    if (nowMs - cdcLastHapSaMs_ < CDC_STATISTICS_INTERVAL_MS) {
+        return;
+    }
+    cdcLastHapSaMs_ = nowMs;
+    LOGI("CDC statistics timer triggered.");
+    StorageDfxReporter::GetInstance().CheckAndTriggerHapAndSaStatistics();
+}
+
+void StorageMonitorService::CdcStorageScanTimer()
+{
+    int64_t nowMs = static_cast<int64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
+    if (cdcLastScanMs_ == 0) {
+        cdcLastScanMs_ = nowMs - CDC_SCAN_LEAD_OFFSET_MS; // first scan at T+1h
+        return;
+    }
+    if (nowMs - cdcLastScanMs_ < CDC_SCAN_INTERVAL_MS) {
+        return;
+    }
+    cdcLastScanMs_ = nowMs;
+    LOGI("CDC scan timer triggered.");
+    StorageManagerScan::GetInstance().StartScan();
+}
+#endif
+
 void StorageMonitorService::Execute()
 {
     if (eventHandler_ == nullptr) {
@@ -135,7 +189,12 @@ void StorageMonitorService::Execute()
         return;
     }
     MonitorAndManageStorage();
+#ifdef CDC_STORAGE
+    CdcHapAndSaStatisticsTimer();
+    CdcStorageScanTimer();
+#else
     HapAndSaStatisticsThd();
+#endif
     auto executeFunc = [this] { Execute(); };
     eventHandler_->PostTask(executeFunc, DEFAULT_CHECK_INTERVAL);
 }
@@ -259,16 +318,21 @@ void StorageMonitorService::ParseStorageInodeParameters(int64_t totalInode, cons
         }
 
         if (value.length() > 1 && value.substr(value.length() - 1) == "%") {
-            int32_t percentage = std::atoi(value.substr(0, value.length() - 1).c_str());
-            if (percentage < 0 || percentage > CONST_NUM_ONE_HUNDRED) {
-                LOGE("Invalid percentage value, percentage=%{public}d", percentage);
+            int64_t percentage = 0;
+            if (!SafeStrToInt64(value.substr(0, value.length() - 1), percentage) ||
+                percentage < 0 || percentage > CONST_NUM_ONE_HUNDRED) {
+                LOGE("Invalid percentage value, value=%{public}s", value.c_str());
             } else {
                 int64_t inodeSize = (totalInode * percentage) / CONST_NUM_ONE_HUNDRED;
-                inodeThresholds_[key] = static_cast<int64_t>(inodeSize);
+                inodeThresholds_[key] = inodeSize;
             }
         } else if (value.length() > 0 && isNumberString(value)) {
-            int64_t inodeSize = std::atoi(value.c_str());
-            inodeThresholds_[key] = inodeSize;
+            int64_t inodeSize = 0;
+            if (!SafeStrToInt64(value, inodeSize)) {
+                LOGE("Invalid inode value, value=%{public}s", value.c_str());
+            } else {
+                inodeThresholds_[key] = inodeSize;
+            }
         } else {
             LOGE("parameter value format is invalid, value=%{public}s", value.c_str());
         }
@@ -292,29 +356,29 @@ void StorageMonitorService::ParseStorageSizeParameters(int64_t totalSize, const 
             continue;
         }
 
-        if (value.length() > 1 && value.substr(value.length() - 1) == "%") {
-            int percentage = std::atoi(value.substr(0, value.length() - 1).c_str());
-            if (percentage < 0 || percentage > CONST_NUM_ONE_HUNDRED) {
-                LOGE("Invalid percentage value");
+        if (value.length() <= 1) {
+            LOGE("parameter value format is invalid");
+            continue;
+        }
+        std::string prefix = value.substr(0, value.length() - 1);
+        char suffix = value[value.length() - 1];
+        if (suffix == '%') {
+            int64_t percentage = 0;
+            if (!SafeStrToInt64(prefix, percentage) || percentage < 0 ||
+                percentage > CONST_NUM_ONE_HUNDRED) {
+                LOGE("Invalid percentage value, value=%{public}s", value.c_str());
             } else {
                 int64_t size = (totalSize * percentage) / CONST_NUM_ONE_HUNDRED;
-                thresholds[key] = static_cast<int64_t>(size);
+                thresholds[key] = size;
             }
-        } else if (value.length() > 1 && value.substr(value.length() - 1) == "G") {
-            int gigabytes = std::atoi(value.substr(0, value.length() - 1).c_str());
-            if (gigabytes < 0) {
-                LOGE("Storage value cannot be negative: %{public}d G", gigabytes);
+        } else if (suffix == 'G' || suffix == 'M') {
+            int64_t num = 0;
+            int64_t unit = (suffix == 'G') ? ONE_GB : ONE_MB;
+            if (!SafeStrToInt64(prefix, num) || num < 0 || num > INT64_MAX / unit) {
+                LOGE("Invalid storage value, value=%{public}s", value.c_str());
             } else {
-                int64_t size = static_cast<int64_t>(gigabytes) * ONE_GB;
-                thresholds[key] = static_cast<int64_t>(size);
-            }
-        } else if (value.length() > 1 && value.substr(value.length() - 1) == "M") {
-            int megabytes = std::atoi(value.substr(0, value.length() - 1).c_str());
-            if (megabytes < 0) {
-                LOGE("Storage value cannot be negative: %{public}d M", megabytes);
-            } else {
-                int64_t size = static_cast<int64_t>(megabytes) * ONE_MB;
-                thresholds[key] = static_cast<int64_t>(size);
+                int64_t size = num * unit;
+                thresholds[key] = size;
             }
         } else {
             LOGE("parameter value format is invalid");

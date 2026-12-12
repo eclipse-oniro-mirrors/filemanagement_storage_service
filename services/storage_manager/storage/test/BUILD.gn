@@ -40,6 +40,10 @@ ohos_unittest("storage_total_status_service_test") {
     "private = public",
   ]
 
+  if (pc_2in1_tablet_device_enable) {
+    defines += [ "SLC_DYNAMIC_DISPLAY" ]
+  }
+
   deps = [
     "${storage_daemon_path}:storage_common_utils",
     "${storage_daemon_path}:storage_daemon_ipc",
@@ -51,7 +55,7 @@ ohos_unittest("storage_total_status_service_test") {
     "ability_base:base",
     "ability_base:want",
     "access_token:libaccesstoken_sdk",
-    "access_token:libnativetoken",
+    "access_token:libnativetoken_shared",
     "access_token:libtoken_setproc",
     "bundle_framework:appexecfwk_base",
     "bundle_framework:appexecfwk_core",
@@ -154,6 +158,8 @@ ohos_unittest("storage_status_manager_test") {
     "${storage_manager_path}/include/utils/",
     "${storage_service_path}/utils/include",
     "${storage_service_path}/test/unittest/mock/include",
+    "${storage_service_path}/services/storage_space_manager/interfaces/innerkits/include",
+    "${storage_service_path}/services/storage_space_manager/common/include",
   ]
 
   defines = [
@@ -167,6 +173,7 @@ ohos_unittest("storage_status_manager_test") {
     "${storage_daemon_path}:storage_daemon_ipc",
     "${storage_interface_path}/innerkits/storage_manager/native:storage_manager_sa_proxy",
     "${storage_service_path}/services/storage_manager:storage_manager",
+    "${storage_service_path}/services/storage_space_manager/interfaces/innerkits:storage_space_manager_innerkits",
   ]
 
   external_deps = [
@@ -263,6 +270,9 @@ ohos_unittest("storage_datashare_status_service_test") {
     "${storage_manager_path}/include/mock",
     "${storage_service_path}/utils/include",
     "${storage_manager_path}/include/utils/",
+    # storage_status_manager.cpp calls SA8650 via storage_space_manager_client.h
+    "${storage_service_path}/services/storage_space_manager/interfaces/innerkits/include",
+    "${storage_service_path}/services/storage_space_manager/common/include",
   ]
 
   defines = [
@@ -277,6 +287,7 @@ ohos_unittest("storage_datashare_status_service_test") {
     "${storage_daemon_path}:storage_daemon_ipc",
     "${storage_interface_path}/innerkits/storage_manager/native:storage_manager_sa_proxy",
     "${storage_service_path}/services/storage_manager:storage_manager",
+    "${storage_service_path}/services/storage_space_manager/interfaces/innerkits:storage_space_manager_innerkits",
   ]
 
   external_deps = [

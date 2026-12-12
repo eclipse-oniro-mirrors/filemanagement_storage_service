@@ -37,6 +37,20 @@ const int32_t LIMITSIZE = 1000;
 const std::string EMPTY_STRING = "";
 const int64_t BYTES_PRE_MB = 1024 * 1024;
 
+namespace {
+// ClassifyUidQuotaRecord test helpers; constants from storage_service_constant.cpp.
+// Weak-sandbox range [100, 999]
+constexpr int32_t BASE_USER_ID = 200000;
+KernelNextDqBlk MakeDq(uint32_t uid, uint64_t space, uint64_t inodes)
+{
+    KernelNextDqBlk dq;
+    dq.dqbId = static_cast<uint32_t>(uid);
+    dq.dqbCurSpace = space;
+    dq.dqbCurInodes = inodes;
+    return dq;
+}
+} // namespace
+
 class QuotaManagerTest : public testing::Test {
 public:
     static void SetUpTestCase(void) {};
@@ -76,14 +90,18 @@ HWTEST_F(QuotaManagerTest, Storage_Service_QuotaManagerTest_SetBundleQuota_001, 
     std::string bundleDataDirPath = BUNDLE_PATH;
     int32_t limitSizeMb = LIMITSIZE;
     int32_t result = QuotaManager::GetInstance().SetBundleQuota(uid, bundleDataDirPath, limitSizeMb);
+#ifdef ENABLE_EMULATOR
+    EXPECT_EQ(result, E_OK);
+#else
     EXPECT_EQ(result, E_STAT_VFS_KERNEL_ERR);
+#endif
 
     GTEST_LOG_(INFO) << "Storage_Service_QuotaManagerTest_SetBundleQuota_001 end";
 }
 
 /**
  * @tc.name: Storage_Service_QuotaManagerTest_SetBundleQuota_002
- * @tc.desc: Test whether SetBundleQuota is called normally.(uid < 0)
+ * @tc.desc: Test whether SetBundleQuota is called normally.(appUid < 0)
  * @tc.type: FUNC
  * @tc.require: AR000HSKSO
  */
@@ -152,7 +170,11 @@ HWTEST_F(QuotaManagerTest, Storage_Service_QuotaManagerTest_SetBundleQuota_005, 
     std::string bundleDataDirPath = BUNDLE_PATH;
     int32_t limitSizeMb = LIMITSIZE;
     int32_t result = QuotaManager::GetInstance().SetBundleQuota(uid, bundleDataDirPath, limitSizeMb);
+#ifdef ENABLE_EMULATOR
+    EXPECT_EQ(result, E_OK);
+#else
     EXPECT_EQ(result, E_STAT_VFS_KERNEL_ERR);
+#endif
     GTEST_LOG_(INFO) << "Storage_Service_QuotaManagerTest_SetBundleQuota_005 end";
 }
 
@@ -170,7 +192,11 @@ HWTEST_F(QuotaManagerTest, Storage_Service_QuotaManagerTest_GetOccupiedSpace_001
     int32_t uid = -1;
     int64_t size = 0;
     int32_t result = QuotaManager::GetInstance().GetOccupiedSpace(idType, uid, size);
+#ifdef ENABLE_EMULATOR
+    EXPECT_EQ(result, E_OK);
+#else
     EXPECT_EQ(result, E_QUOTA_CTL_KERNEL_ERR);
+#endif
     uid = UID;
     result = QuotaManager::GetInstance().GetOccupiedSpace(idType, uid, size);
     EXPECT_EQ(result, E_OK);
@@ -178,7 +204,11 @@ HWTEST_F(QuotaManagerTest, Storage_Service_QuotaManagerTest_GetOccupiedSpace_001
     idType = GRPID;
     int32_t gid = -1;
     result = QuotaManager::GetInstance().GetOccupiedSpace(idType, gid, size);
+#ifdef ENABLE_EMULATOR
+    EXPECT_EQ(result, E_OK);
+#else
     EXPECT_EQ(result, E_QUOTA_CTL_KERNEL_ERR);
+#endif
     gid = 1006;
     result = QuotaManager::GetInstance().GetOccupiedSpace(idType, gid, size);
     EXPECT_EQ(result, E_OK);
@@ -186,7 +216,11 @@ HWTEST_F(QuotaManagerTest, Storage_Service_QuotaManagerTest_GetOccupiedSpace_001
     idType = PRJID;
     int32_t prjid = -1;
     result = QuotaManager::GetInstance().GetOccupiedSpace(idType, prjid, size);
+#ifdef ENABLE_EMULATOR
+    EXPECT_EQ(result, E_OK);
+#else
     EXPECT_EQ(result, E_QUOTA_CTL_KERNEL_ERR);
+#endif
     prjid = 0;
     result = QuotaManager::GetInstance().GetOccupiedSpace(idType, prjid, size);
     EXPECT_EQ(result, E_OK);
@@ -463,7 +497,7 @@ HWTEST_F(QuotaManagerTest, Storage_Service_QuotaManagerTest_AddBlks_001, TestSiz
 
 /**
  * @tc.name: QuotaManagerTest_AssembleSaInfoVec_001
- * @tc.desc: Test AssembleSaInfoVec handles valid/invalid UIDs and empty bundle map.
+ * @tc.desc: Test AssembleSaInfoVec handles valid/invalid AppUIDs and empty bundle map.
  * @tc.type: FUNC
  * @tc.require: AR000XXXX
  */
@@ -487,7 +521,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_AssembleSaInfoVec_001, TestSize.Leve
     UidSaInfo info3 = {3003, "original", 4096};
     vec1.emplace_back(info3);
     std::map<int32_t, std::string> bundleMap1;
-    bundleMap1[4004] = "NonExistingApp"; // 不包含 UID 3003
+    bundleMap1[4004] = "NonExistingApp"; // 不包含 AppUID 3003
     QuotaManager::GetInstance().AssembleSaInfoVec(vec1, bundleMap1);
     EXPECT_EQ(vec1[0].saName, "original"); // 未修改
 
@@ -871,7 +905,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_StringToInt64_001, TestSize.Level1)
 
 /**
  * @tc.name: QuotaManagerTest_GetDqBlkSpacesByUids_001
- * @tc.desc: Test GetDqBlkSpacesByUids with empty uids vector.
+ * @tc.desc: Test GetDqBlkSpacesByUids with empty appUids vector.
  * @tc.type: FUNC
  * @tc.require: AR000XXXX
  */
@@ -888,7 +922,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDqBlkSpacesByUids_001, TestSize.L
 
 /**
  * @tc.name: QuotaManagerTest_GetDqBlkSpacesByUids_003
- * @tc.desc: Test GetDqBlkSpacesByUids with valid uids and non-emulator environment.
+ * @tc.desc: Test GetDqBlkSpacesByUids with valid appUids and non-emulator environment.
  * @tc.type: FUNC
  * @tc.require: AR000XXXX
  */
@@ -899,13 +933,13 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDqBlkSpacesByUids_003, TestSize.L
     std::vector<NextDqBlk> dqBlks;
     QuotaManager::GetInstance().SetStopScanFlag(false);
     int32_t result = QuotaManager::GetInstance().GetDqBlkSpacesByUids(uids, dqBlks);
-    EXPECT_TRUE(result == E_OK || result == E_QUOTA_CTL_KERNEL_ERR);
+    EXPECT_TRUE(result == E_OK || result == E_QUOTA_CTL_KERNEL_ERR || result == E_NOT_SUPPORT);
     GTEST_LOG_(INFO) << "QuotaManagerTest_GetDqBlkSpacesByUids_003 end";
 }
 
 /**
  * @tc.name: QuotaManagerTest_GetDqBlkSpacesByUids_004
- * @tc.desc: Test GetDqBlkSpacesByUids with invalid uids.
+ * @tc.desc: Test GetDqBlkSpacesByUids with invalid appUids.
  * @tc.type: FUNC
  * @tc.require: AR000XXXX
  */
@@ -915,7 +949,11 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDqBlkSpacesByUids_004, TestSize.L
     std::vector<int32_t> uids = {-1, 999999999};
     std::vector<NextDqBlk> dqBlks;
     int32_t result = QuotaManager::GetInstance().GetDqBlkSpacesByUids(uids, dqBlks);
+#ifdef ENABLE_EMULATOR
+    EXPECT_EQ(result, E_NOT_SUPPORT);
+#else
     EXPECT_EQ(result, E_ERR);
+#endif
     GTEST_LOG_(INFO) << "QuotaManagerTest_GetDqBlkSpacesByUids_004 end";
 }
 
@@ -933,13 +971,13 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDqBlkSpacesByUids_005, TestSize.L
     dqBlks.push_back(NextDqBlk(100, 50, 25, 1000, 500, 10, 0, 0, 1, 1000));
     EXPECT_FALSE(dqBlks.empty());
     int32_t result = QuotaManager::GetInstance().GetDqBlkSpacesByUids(uids, dqBlks);
-    EXPECT_TRUE(result == E_OK || result == E_QUOTA_CTL_KERNEL_ERR);
+    EXPECT_TRUE(result == E_OK || result == E_QUOTA_CTL_KERNEL_ERR || result == E_NOT_SUPPORT);
     GTEST_LOG_(INFO) << "QuotaManagerTest_GetDqBlkSpacesByUids_005 end";
 }
 
 /**
  * @tc.name: Storage_Service_QuotaManagerTest_GetDqBlkSpacesByUids_006
- * @tc.desc: Test GetDqBlkSpacesByUids with mixed valid/invalid uids and stop flag toggled during processing.
+ * @tc.desc: Test GetDqBlkSpacesByUids with mixed valid/invalid appUids and stop flag toggled during processing.
  * @tc.type: FUNC
  * @tc.require: AR000XXXX
  */
@@ -956,7 +994,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDqBlkSpacesByUids_006, TestSize.L
     setStopFlag.detach();
     int32_t result = QuotaManager::GetInstance().GetDqBlkSpacesByUids(uids, dqBlks);
     QuotaManager::GetInstance().SetStopScanFlag(false);
-    EXPECT_TRUE(result == E_OK || result == E_ERR || result == E_QUOTA_CTL_KERNEL_ERR);
+    EXPECT_TRUE(result == E_OK || result == E_ERR || result == E_QUOTA_CTL_KERNEL_ERR || result == E_NOT_SUPPORT);
     GTEST_LOG_(INFO) << "QuotaManagerTest_GetDqBlkSpacesByUids_006 end";
 }
 
@@ -1236,7 +1274,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_ParseSystemDataConfigFile_002, TestS
 
 /**
  * @tc.name: QuotaManagerTest_GetSystemCacheSize_001
- * @tc.desc: Test GetSystemCacheSize with empty uid list
+ * @tc.desc: Test GetSystemCacheSize with empty appUid list
  * @tc.type: FUNC
  * @tc.require: AR20260114725643
  */
@@ -1254,7 +1292,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetSystemCacheSize_001, TestSize.Lev
 
 /**
  * @tc.name: QuotaManagerTest_GetSystemCacheSize_002
- * @tc.desc: Test GetSystemCacheSize with system UIDs that should be skipped
+ * @tc.desc: Test GetSystemCacheSize with system AppUIDs that should be skipped
  * @tc.type: FUNC
  * @tc.require: AR20260114725643
  */
@@ -1264,7 +1302,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetSystemCacheSize_002, TestSize.Lev
     std::vector<int32_t> uidList = {0, 1000}; // ROOT_UID, SYSTEM_UID
     int64_t cacheSize = 0; // Output parameter, initialized to 0
     int32_t result = QuotaManager::GetInstance().GetSystemCacheSize(uidList, cacheSize);
-    // These UIDs should be skipped, so cacheSize should remain 0
+    // These AppUIDs should be skipped, so cacheSize should remain 0
     EXPECT_TRUE(result == E_OK || result == E_NOT_SUPPORT);
     if (result == E_OK) {
         EXPECT_EQ(cacheSize, 0);
@@ -1274,14 +1312,14 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetSystemCacheSize_002, TestSize.Lev
 
 /**
  * @tc.name: QuotaManagerTest_GetSystemCacheSize_003
- * @tc.desc: Test GetSystemCacheSize with regular UIDs
+ * @tc.desc: Test GetSystemCacheSize with regular AppUIDs
  * @tc.type: FUNC
  * @tc.require: AR20260114725643
  */
 HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetSystemCacheSize_003, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "QuotaManagerTest_GetSystemCacheSize_003 start";
-    std::vector<int32_t> uidList = {1099, 1100}; // Non-system UIDs
+    std::vector<int32_t> uidList = {1099, 1100}; // Non-system AppUIDs
     int64_t cacheSize = 0;
     int32_t result = QuotaManager::GetInstance().GetSystemCacheSize(uidList, cacheSize);
     // Result depends on system quota support
@@ -1342,14 +1380,14 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_AddBlksMultiUids_001, TestSize.Level
     // Use an existing file that should be present on most systems
     std::string path = "/etc/passwd";
     std::vector<int64_t> blks = {0, 0}; // Output parameter, initialized to 0
-    std::vector<int32_t> uids = {0, 1000}; // Root and system UIDs
+    std::vector<int32_t> uids = {0, 1000}; // Root and system AppUIDs
     std::vector<LargeFileInfo> largeFiles;
     std::map<std::string, int64_t> dirSizeMap;
     int32_t result = QuotaManager::GetInstance().AddBlksMultiUids(path, blks, uids, largeFiles, dirSizeMap);
     // /etc/passwd is usually owned by root
     EXPECT_TRUE(result == E_OK || result == E_STATISTIC_STAT_FAILED);
     if (result == E_OK) {
-        // At least one of the UIDs should have matching files
+        // At least one of the AppUIDs should have matching files
         bool hasNonZero = false;
         for (auto blk : blks) {
             if (blk > 0) {
@@ -1394,7 +1432,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_AddBlksMultiUids_003, TestSize.Level
     // Test with /etc/passwd which usually exists and is owned by root
     std::string path = "/etc/passwd";
     std::vector<int64_t> blks = {0, 0}; // Output parameter, initialized to 0
-    std::vector<int32_t> uids = {0, 1000}; // Root and system UIDs
+    std::vector<int32_t> uids = {0, 1000}; // Root and system AppUIDs
     std::vector<LargeFileInfo> largeFiles;
     std::map<std::string, int64_t> dirSizeMap;
     int32_t result = QuotaManager::GetInstance().AddBlksMultiUids(path, blks, uids, largeFiles, dirSizeMap);
@@ -1409,7 +1447,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_AddBlksMultiUids_003, TestSize.Level
 
 /**
  * @tc.name: QuotaManagerTest_GetDirListSpaceByPaths_001
- * @tc.desc: Test GetDirListSpaceByPaths with valid paths and UIDs
+ * @tc.desc: Test GetDirListSpaceByPaths with valid paths and AppUIDs
  * @tc.type: FUNC
  * @tc.require: AR20260114725643
  */
@@ -1449,7 +1487,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDirListSpaceByPaths_002, TestSize
 
 /**
  * @tc.name: QuotaManagerTest_GetDirListSpaceByPaths_003
- * @tc.desc: Test GetDirListSpaceByPaths with empty UIDs
+ * @tc.desc: Test GetDirListSpaceByPaths with empty AppUIDs
  * @tc.type: FUNC
  * @tc.require: AR20260114725643
  */
@@ -1462,7 +1500,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDirListSpaceByPaths_003, TestSize
     std::vector<LargeFileInfo> largeFiles;
     std::vector<LargeDirInfo> largeDirs;
     int32_t result = QuotaManager::GetInstance().GetDirListSpaceByPaths(paths, uids, resultDirs, largeFiles, largeDirs);
-    // Should fail with empty UIDs
+    // Should fail with empty AppUIDs
     EXPECT_EQ(result, E_PARAMS_INVALID);
     GTEST_LOG_(INFO) << "QuotaManagerTest_GetDirListSpaceByPaths_003 end";
 }
@@ -1493,7 +1531,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDirListSpaceByPaths_004, TestSize
 
 /**
  * @tc.name: QuotaManagerTest_GetDirListSpaceByPaths_005
- * @tc.desc: Test GetDirListSpaceByPaths with UIDs exceeding MAX_WHITE_UID_COUNT
+ * @tc.desc: Test GetDirListSpaceByPaths with AppUIDs exceeding MAX_WHITE_UID_COUNT
  * @tc.type: FUNC
  * @tc.require: AR20260114725643
  */
@@ -1502,7 +1540,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDirListSpaceByPaths_005, TestSize
     GTEST_LOG_(INFO) << "QuotaManagerTest_GetDirListSpaceByPaths_005 start";
     std::vector<std::string> paths = {"/etc"};
     std::vector<int32_t> uids;
-    // Create 4 UIDs (MAX_WHITE_UID_COUNT is 3)
+    // Create 4 AppUIDs (MAX_WHITE_UID_COUNT is 3)
     for (int i = 0; i < 4; i++) {
         uids.push_back(1000 + i);
     }
@@ -1510,7 +1548,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDirListSpaceByPaths_005, TestSize
     std::vector<LargeFileInfo> largeFiles;
     std::vector<LargeDirInfo> largeDirs;
     int32_t result = QuotaManager::GetInstance().GetDirListSpaceByPaths(paths, uids, resultDirs, largeFiles, largeDirs);
-    // Should fail when UIDs count exceeds MAX_WHITE_UID_COUNT
+    // Should fail when AppUIDs count exceeds MAX_WHITE_UID_COUNT
     EXPECT_EQ(result, E_PARAMS_INVALID);
     GTEST_LOG_(INFO) << "QuotaManagerTest_GetDirListSpaceByPaths_005 end";
 }
@@ -1542,7 +1580,7 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDirListSpaceByPaths_006, TestSize
 
 /**
  * @tc.name: QuotaManagerTest_GetDirListSpaceByPaths_007
- * @tc.desc: Test GetDirListSpaceByPaths with multiple paths and UIDs
+ * @tc.desc: Test GetDirListSpaceByPaths with multiple paths and AppUIDs
  * @tc.type: FUNC
  * @tc.require: AR20260114725643
  */
@@ -1555,10 +1593,10 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_GetDirListSpaceByPaths_007, TestSize
     std::vector<LargeFileInfo> largeFiles;
     std::vector<LargeDirInfo> largeDirs;
     int32_t result = QuotaManager::GetInstance().GetDirListSpaceByPaths(paths, uids, resultDirs, largeFiles, largeDirs);
-    // Should process each path for each UID
+    // Should process each path for each AppUID
     EXPECT_TRUE(result == E_OK || result == E_ERR || result == E_STATISTIC_OPEN_DIR_FAILED);
     if (result == E_OK) {
-        // resultDirs should contain entries for each path-UID combination
+        // resultDirs should contain entries for each path-AppUID combination
         EXPECT_EQ(resultDirs.size(), uids.size());
     }
     GTEST_LOG_(INFO) << "QuotaManagerTest_GetDirListSpaceByPaths_007 end";
@@ -1720,6 +1758,128 @@ HWTEST_F(QuotaManagerTest, QuotaManagerTest_ScanDirectoryEntries_001, TestSize.L
     std::map<std::string, int64_t> dirSizeMap;
     int32_t result = QuotaManager::GetInstance().ScanDirectoryEntries(path, blks, uids, largeFiles, dirSizeMap);
     EXPECT_TRUE(result == E_OK || result == E_STATISTIC_OPEN_DIR_FAILED);
+}
+
+/**
+ * @tc.name: QuotaManagerTest_ClassifyUidQuotaRecord_UserApp_001
+ * @tc.desc: Test ClassifyUidQuotaRecord routes uid >= APP_UID entries into userAppVec (SR20260812026188).
+ * @tc.type: FUNC
+ * @tc.require: SR20260812026188
+ */
+HWTEST_F(QuotaManagerTest, QuotaManagerTest_ClassifyUidQuotaRecord_UserApp_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_UserApp_001 start";
+    constexpr int32_t userAppUid = 100 * BASE_USER_ID; // 20000000 == APP_UID
+    KernelNextDqBlk dq = MakeDq(static_cast<uint32_t>(userAppUid), 1000, 10);
+    AllAppVec allVec;
+    std::map<int32_t, int64_t> userAppSizeMap;
+    uint64_t iNodes = 0;
+    bool cont = QuotaManager::GetInstance().ClassifyUidQuotaRecord(userAppUid, dq, false, allVec,
+        userAppSizeMap, iNodes);
+    EXPECT_TRUE(cont);
+    EXPECT_EQ(allVec.userAppVec.size(), static_cast<size_t>(1));
+    EXPECT_EQ(allVec.userAppVec[0].uid, userAppUid);
+    EXPECT_EQ(allVec.userAppVec[0].size, static_cast<int64_t>(1000));
+    EXPECT_EQ(userAppSizeMap[100], static_cast<int64_t>(1000));
+    EXPECT_EQ(iNodes, static_cast<uint64_t>(10));
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_UserApp_001 end";
+}
+
+/**
+ * @tc.name: QuotaManagerTest_ClassifyUidQuotaRecord_SysApp_001
+ * @tc.desc: Test ClassifyUidQuotaRecord routes uid in sysApp range into sysApp path (SR20260812026188).
+ * @tc.type: FUNC
+ * @tc.require: SR20260812026188
+ */
+HWTEST_F(QuotaManagerTest, QuotaManagerTest_ClassifyUidQuotaRecord_SysApp_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_SysApp_001 start";
+    constexpr int32_t sysAppUid = 20000; // ZERO_USER_MIN_UID
+    KernelNextDqBlk dq = MakeDq(static_cast<uint32_t>(sysAppUid), 500, 5);
+    AllAppVec allVec;
+    std::map<int32_t, int64_t> userAppSizeMap;
+    uint64_t iNodes = 0;
+    bool cont = QuotaManager::GetInstance().ClassifyUidQuotaRecord(sysAppUid, dq, false, allVec,
+        userAppSizeMap, iNodes);
+    EXPECT_TRUE(cont);
+    EXPECT_EQ(iNodes, static_cast<uint64_t>(5));
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_SysApp_001 end";
+}
+
+/**
+ * @tc.name: QuotaManagerTest_ClassifyUidQuotaRecord_SaUid_001
+ * @tc.desc: Test ClassifyUidQuotaRecord skips classified SA uid without counting into otherAppVec (SR20260812026188).
+ * @tc.type: FUNC
+ * @tc.require: SR20260812026188
+ */
+HWTEST_F(QuotaManagerTest, QuotaManagerTest_ClassifyUidQuotaRecord_SaUid_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_SaUid_001 start";
+    constexpr int32_t saUid = 5522; // SA uid outside the userApp/sysApp/weak-sandbox ranges
+    KernelNextDqBlk dq = MakeDq(static_cast<uint32_t>(saUid), 300, 3);
+    AllAppVec allVec;
+    std::map<int32_t, int64_t> userAppSizeMap;
+    uint64_t iNodes = 0;
+    bool cont = QuotaManager::GetInstance().ClassifyUidQuotaRecord(saUid, dq, true, allVec,
+        userAppSizeMap, iNodes);
+    EXPECT_TRUE(cont);
+    EXPECT_TRUE(allVec.userAppVec.empty());
+    EXPECT_TRUE(allVec.sysAppVec.empty());
+    EXPECT_TRUE(allVec.otherAppVec.empty());
+    EXPECT_EQ(iNodes, static_cast<uint64_t>(3));
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_SaUid_001 end";
+}
+
+/**
+ * @tc.name: QuotaManagerTest_ClassifyUidQuotaRecord_WeakSandboxExcluded_001
+ * @tc.desc: Test ClassifyUidQuotaRecord excludes weak-sandbox uid in [100,999] from otherAppVec (SR20260812026188).
+ * @tc.type: FUNC
+ * @tc.require: SR20260812026188
+ */
+HWTEST_F(QuotaManagerTest, QuotaManagerTest_ClassifyUidQuotaRecord_WeakSandboxExcluded_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_WeakSandboxExcluded_001 start";
+    // Sample three points: lower bound 100, typical weak-sandbox uid 500, upper bound 999
+    for (int32_t weakUid : {100, 500, 999}) {
+        KernelNextDqBlk dq = MakeDq(static_cast<uint32_t>(weakUid), 777, 7);
+        AllAppVec allVec;
+        std::map<int32_t, int64_t> userAppSizeMap;
+        uint64_t iNodes = 0;
+        bool cont = QuotaManager::GetInstance().ClassifyUidQuotaRecord(weakUid, dq, false, allVec,
+            userAppSizeMap, iNodes);
+        EXPECT_TRUE(cont);
+        // Exclusion branch: weak-sandbox uids must not be counted into otherAppVec
+        EXPECT_TRUE(allVec.otherAppVec.empty());
+        EXPECT_TRUE(allVec.userAppVec.empty());
+        EXPECT_TRUE(allVec.sysAppVec.empty());
+        // Inodes are still accumulated per the scan loop protocol
+        EXPECT_EQ(iNodes, static_cast<uint64_t>(7));
+    }
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_WeakSandboxExcluded_001 end";
+}
+
+/**
+ * @tc.name: QuotaManagerTest_ClassifyUidQuotaRecord_OtherApp_001
+ * @tc.desc: Test ClassifyUidQuotaRecord keeps routing residual non-SA uid into otherAppVec (SR20260812026188).
+ * @tc.type: FUNC
+ * @tc.require: SR20260812026188
+ */
+HWTEST_F(QuotaManagerTest, QuotaManagerTest_ClassifyUidQuotaRecord_OtherApp_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_OtherApp_001 start";
+    // 99: below the weak-sandbox lower bound, in no whitelist/exclusion range, still otherAppVec
+    constexpr int32_t otherUid = 99;
+    KernelNextDqBlk dq = MakeDq(static_cast<uint32_t>(otherUid), 400, 4);
+    AllAppVec allVec;
+    std::map<int32_t, int64_t> userAppSizeMap;
+    uint64_t iNodes = 0;
+    bool cont = QuotaManager::GetInstance().ClassifyUidQuotaRecord(otherUid, dq, false, allVec,
+        userAppSizeMap, iNodes);
+    EXPECT_TRUE(cont);
+    EXPECT_EQ(allVec.otherAppVec.size(), static_cast<size_t>(1));
+    EXPECT_EQ(allVec.otherAppVec[0].uid, otherUid);
+    EXPECT_EQ(allVec.otherAppVec[0].size, static_cast<int64_t>(400));
+    GTEST_LOG_(INFO) << "QuotaManagerTest_ClassifyUidQuotaRecord_OtherApp_001 end";
 }
 } // STORAGE_DAEMON
 } // OHOS

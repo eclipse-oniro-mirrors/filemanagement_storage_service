@@ -140,6 +140,7 @@ public:
     void SetCurrentUid(int32_t uid);
     void SetMtpClientWriteMap(uid_t first, bool second);
     MtpFsTmpFilesPool* GetTempFilesPool();
+    std::mutex& GetFuseMutex();
 
 private:
     MtpFileSystem();

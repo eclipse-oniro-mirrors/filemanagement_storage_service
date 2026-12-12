@@ -68,6 +68,12 @@ int32_t CjStorageStatusService::Connect()
     return E_OK;
 }
 
+sptr<StorageManager::IStorageManager> CjStorageStatusService::GetStorageManagerProxy()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return storageManager_;
+}
+
 int32_t CjStorageStatusService::GetCurrentBundleStats(BundleStats &bundleStats, uint32_t statFlag)
 {
     int32_t err = Connect();
@@ -75,11 +81,12 @@ int32_t CjStorageStatusService::GetCurrentBundleStats(BundleStats &bundleStats, 
         LOGE("CjStorageManagerConnect::GetCurrentBundleStats:Connect error");
         return err;
     }
-    if (storageManager_ == nullptr) {
-        LOGE("CjStorageManagerConnect::GetCurrentBundleStats service == nullptr");
+    auto proxy = GetStorageManagerProxy();
+    if (proxy == nullptr) {
+        LOGE("CjStorageManagerConnect::GetCurrentBundleStats proxy == nullptr");
         return E_SERVICE_IS_NULLPTR;
     }
-    return storageManager_->GetCurrentBundleStats(bundleStats, statFlag);
+    return proxy->GetCurrentBundleStats(bundleStats, statFlag);
 }
 
 int32_t CjStorageStatusService::GetTotalSize(int64_t &totalSize)
@@ -89,11 +96,12 @@ int32_t CjStorageStatusService::GetTotalSize(int64_t &totalSize)
         LOGE("CjStorageManagerConnect::GetTotalSize:Connect error");
         return err;
     }
-    if (storageManager_ == nullptr) {
-        LOGE("CjStorageManagerConnect::GetTotalSize service == nullptr");
+    auto proxy = GetStorageManagerProxy();
+    if (proxy == nullptr) {
+        LOGE("CjStorageManagerConnect::GetTotalSize proxy == nullptr");
         return E_SERVICE_IS_NULLPTR;
     }
-    return storageManager_->GetTotalSize(totalSize);
+    return proxy->GetTotalSize(totalSize);
 }
 
 int32_t CjStorageStatusService::GetFreeSize(int64_t &freeSize)
@@ -103,11 +111,12 @@ int32_t CjStorageStatusService::GetFreeSize(int64_t &freeSize)
         LOGE("CjStorageManagerConnect::GetFreeSize:Connect error");
         return err;
     }
-    if (storageManager_ == nullptr) {
-        LOGE("CjStorageManagerConnect::GetFreeSize service == nullptr");
+    auto proxy = GetStorageManagerProxy();
+    if (proxy == nullptr) {
+        LOGE("CjStorageManagerConnect::GetFreeSize proxy == nullptr");
         return E_SERVICE_IS_NULLPTR;
     }
-    return storageManager_->GetFreeSize(freeSize);
+    return proxy->GetFreeSize(freeSize);
 }
 
 int32_t CjStorageStatusService::ResetProxy()

@@ -35,6 +35,7 @@
 #include "utils/hi_audit.h"
 #include "utils/storage_radar.h"
 #include "utils/string_utils.h"
+#include "utils/test_fault_injection.h"
 
 using namespace OHOS::StorageService;
 namespace OHOS {
@@ -78,10 +79,21 @@ constexpr uint32_t FILE_ENCRY_ERROR_UECE_AUTH_STATUS_WRONG = 0xFBE30034;
 constexpr int32_t WAIT_THREAD_TIMEOUT_MS = 500;
 #endif
 
-#ifdef RECOVER_KEY_TEE_ENVIRONMENT
-const std::string FILE_BASED_ENCRYPT_SRC_PATH = "/mnt/data_old/service/el1/public/sec_storage_data/fbe3";
-const std::string FILE_BASED_ENCRYPT_DST_PATH = "/data/service/el1/public/sec_storage_data/fbe3";
+#if defined(RECOVER_KEY_TEE_ENVIRONMENT) || defined(PC_ENCRYPTION_EXTENSION)
+constexpr const char *FILE_BASED_ENCRYPT_SRC_PATH = "/mnt/data_old/service/el1/public/sec_storage_data/fbe3";
+constexpr const char *FILE_BASED_ENCRYPT_DST_PATH = "/data/service/el1/public/sec_storage_data/fbe3";
 constexpr int32_t DEFAULT_REPAIR_USERID = 10736;
+#endif
+
+#ifdef PC_ENCRYPTION_EXTENSION
+constexpr const char *RECOVER_PIN_SRC_PATH = "/mnt/data_old/service/el1/public/sec_storage_data/pin";
+constexpr const char *RECOVER_PIN_DST_PATH = "/data/service/el1/public/sec_storage_data/pin";
+constexpr const char *RECOVER_SD_SRC_PATH = "/mnt/data_old/service/el1/public/storage_daemon";
+constexpr const char *RECOVER_SD_DST_PATH = "/data/service/el1/public/storage_daemon";
+constexpr const char *RECOVER_USERAUTH_SRC_PATH = "/mnt/data_old/service/el1/public/sec_storage_data/userauth";
+constexpr const char *RECOVER_USERAUTH_DST_PATH = "/data/service/el1/public/sec_storage_data/userauth";
+constexpr const char *RECOVER_FBE4_SRC_PATH = "/mnt/data_old/service/el1/public/sec_storage_data/fbe4";
+constexpr const char *RECOVER_FBE4_DST_PATH = "/data/service/el1/public/sec_storage_data/fbe4";
 #endif
 
 static bool IsEncryption()
@@ -183,6 +195,7 @@ int KeyManager::GenerateAndInstallDeviceKey(const std::string &dir)
         return E_GLOBAL_KEY_STORE_ERROR;
     }
     HiAudit::GetInstance().WriteEnd("GenerateAndInstallDeviceKey::StoreKey", E_OK);
+    FAULT_POINT("generate_device_key_after_store");
     ret = globalEl1Key_->ActiveKey({}, FIRST_CREATE_KEY);
     if (ret != E_OK) {
         globalEl1Key_->ClearKey();
@@ -242,6 +255,7 @@ int KeyManager::RestoreDeviceKey(const std::string &dir)
         return E_GLOBAL_KEY_STORE_ERROR;
     }
     HiAudit::GetInstance().WriteEnd("RestoreDeviceKey::RestoreKey", E_OK);
+    FAULT_POINT("restore_device_key_after_restore");
     ret = globalEl1Key_->ActiveKey({}, RETRIEVE_KEY);
     if (ret != E_OK) {
         globalEl1Key_->ClearKeyInfo();
@@ -369,6 +383,7 @@ int KeyManager::GenerateAndInstallUserKey(uint32_t userId, const std::string &di
     }
     // Generate hashkey for encrypt public directory
     elKey->GenerateHashKey();
+    FAULT_POINT("generate_and_install_after_store");
     ret = elKey->ActiveKey(auth.token, FIRST_CREATE_KEY);
     if (ret != E_OK) {
         if (!elKey->ClearKey()) {
@@ -411,6 +426,7 @@ int KeyManager::GenerateAndInstallEl5Key(uint32_t userId, const std::string &dir
             "%{public}u, error=%{public}d]", userId, ret);
         return E_EL5_ADD_CLASS_ERROR;
     }
+    FAULT_POINT("generate_el5_key_after_add_class_e");
     std::string keyDir = GetKeyDirByUserAndType(userId, EL5_KEY);
     if (keyDir == "") {
         LOGE("[L3:KeyManager] GenerateAndInstallEl5Key: <<< EXIT FAILED <<< [invalid key directory]");
@@ -476,7 +492,7 @@ int KeyManager::RestoreUserKey(uint32_t userId, const std::string &dir, const Us
             ", ret=" + std::to_string(ret));
         return E_ELX_KEY_STORE_ERROR;
     }
-
+    FAULT_POINT("restore_user_key_after_restore");
     ret = elKey->ActiveKey(auth.token, RETRIEVE_KEY);
     if (ret != E_OK) {
         LOGE("[L3:KeyManager] RestoreUserKey: <<< EXIT FAILED <<< [user security key activation failed]");
@@ -646,7 +662,7 @@ int KeyManager::LoadAllUsersEl1Key(void)
             }
         }
     }
-
+    FAULT_POINT("load_all_user_el1_after_loop");
     /* only for el3/el4 upgrade scene */
     ReadDirWithBackup(USER_EL3_DIR);
     RollbackVersion(dirInfo);
@@ -803,13 +819,14 @@ int KeyManager::GenerateElxAndInstallUserKey(unsigned int user)
     if (IsDir(el1Path) || IsDir(el2Path) || IsDir(el3Path) || IsDir(el4Path) || IsDir(el5Path)) {
         return CheckAndFixUserKeyDirectory(user);
     }
+    FAULT_POINT("gen_user_keys_before_el1");
     int ret = GenerateAndInstallUserKey(user, el1Path, NULL_KEY_AUTH, EL1_KEY);
     if (ret) {
         LOGE("[L3:KeyManager] GenerateElxAndInstallUserKey: failed to create el1 key for user %{public}u", user);
         StorageRadar::ReportUserKeyResult("GenerateElxAndInstallUserKey", user, ret, "EL1", "el1Path = " + el1Path);
         return ret;
     }
-
+    FAULT_POINT("gen_user_keys_before_el2");
     ret = GenerateAndInstallUserKey(user, el2Path, NULL_KEY_AUTH, EL2_KEY);
     if (ret) {
         DoDeleteUserKeys(user);
@@ -817,6 +834,7 @@ int KeyManager::GenerateElxAndInstallUserKey(unsigned int user)
         StorageRadar::ReportUserKeyResult("GenerateElxAndInstallUserKey", user, ret, "EL2", "el2Path = " + el2Path);
         return ret;
     }
+    FAULT_POINT("gen_user_keys_before_el3");
     ret = GenerateAndInstallUserKey(user, el3Path, NULL_KEY_AUTH, EL3_KEY);
     if (ret) {
         DoDeleteUserKeys(user);
@@ -824,6 +842,7 @@ int KeyManager::GenerateElxAndInstallUserKey(unsigned int user)
         StorageRadar::ReportUserKeyResult("GenerateElxAndInstallUserKey", user, ret, "EL3", "el3Path = " + el3Path);
         return ret;
     }
+    FAULT_POINT("gen_user_keys_before_el4");
     ret = GenerateAndInstallUserKey(user, el4Path, NULL_KEY_AUTH, EL4_KEY);
     if (ret) {
         DoDeleteUserKeys(user);
@@ -831,6 +850,7 @@ int KeyManager::GenerateElxAndInstallUserKey(unsigned int user)
         StorageRadar::ReportUserKeyResult("GenerateElxAndInstallUserKey", user, ret, "EL4", "el4Path = " + el4Path);
         return ret;
     }
+    FAULT_POINT("gen_user_keys_before_el5");
     ret = GenerateAndInstallUserKey(user, el5Path, NULL_KEY_AUTH, EL5_KEY);
     if (ret) {
         DoDeleteUserKeys(user);
@@ -1054,6 +1074,7 @@ int KeyManager::DoDeleteUserKeys(unsigned int user)
             StorageRadar::ReportUserKeyResult("DoDeleteUserKeys", user, errCode,
                 "El" + std::to_string(i + 1), elxPath + USER_DIRS[i]);
         }
+        FAULT_POINT("delete_keys_after_el");
     }
     return errCode;
 }
@@ -1208,6 +1229,7 @@ int KeyManager::UpdateUserAuth(unsigned int user, struct UserTokenSecret &userTo
         return ret;
     }
 #ifdef USER_CRYPTO_MIGRATE_KEY
+    FAULT_POINT("update_user_auth_after_el5");
     ret = UpdateCeEceSeceUserAuth(user, userTokenSecret, EL2_KEY, needGenerateShield);
     if (ret != 0) {
         LOGE("[L3:KeyManager] UpdateUserAuth: <<< EXIT FAILED <<< [userId=%{public}u, failed to update el2 key]", user);
@@ -1215,6 +1237,7 @@ int KeyManager::UpdateUserAuth(unsigned int user, struct UserTokenSecret &userTo
         StorageRadar::ReportUpdateUserAuth("UpdateCeEceSeceUserAuth_Migrate", user, ret, "EL2", secretInfo + queryTime);
         return ret;
     }
+    FAULT_POINT("update_user_auth_after_el2");
     ret = UpdateCeEceSeceUserAuth(user, userTokenSecret, EL3_KEY, needGenerateShield);
     if (ret != 0) {
         LOGE("[L3:KeyManager] UpdateUserAuth: <<< EXIT FAILED <<< [userId=%{public}u, failed to update el3 key]", user);
@@ -1222,6 +1245,7 @@ int KeyManager::UpdateUserAuth(unsigned int user, struct UserTokenSecret &userTo
         StorageRadar::ReportUpdateUserAuth("UpdateCeEceSeceUserAuth_Migrate", user, ret, "EL3", secretInfo + queryTime);
         return ret;
     }
+    FAULT_POINT("update_user_auth_after_el3");
     ret = UpdateCeEceSeceUserAuth(user, userTokenSecret, EL4_KEY, needGenerateShield);
     if (ret != 0) {
         LOGE("[L3:KeyManager] UpdateUserAuth: <<< EXIT FAILED <<< [userId=%{public}u, failed to update el4 key]", user);
@@ -1619,6 +1643,7 @@ int KeyManager::ActiveCeSceSeceUserKey(unsigned int user,
     if (type == EL5_KEY) {
         return ActiveUece(user, elKey, token, secret);
     }
+    FAULT_POINT("active_ce_sce_sece_before_elx");
     if (ActiveElXUserKey(user, token, type, secret, elKey) != 0) {
         LOGE("[L3:KeyManager] ActiveCeSceSeceUserKey: <<< EXIT FAILED <<< [failed to activate ELX user key]");
         return E_ELX_KEY_ACTIVE_ERROR;
@@ -1883,6 +1908,7 @@ int KeyManager::ActiveElXUserKey(unsigned int user,
             return E_ELX_KEY_STORE_ERROR;
         }
     }
+    FAULT_POINT("active_elx_user_key_after_store");
     // Generate hashkey for encrypt public directory
     elKey->GenerateHashKey();
     int32_t ret = elKey->ActiveKey(auth.token, RETRIEVE_KEY);
@@ -1930,12 +1956,14 @@ int KeyManager::UnlockUserScreen(uint32_t user, const std::vector<uint8_t> &toke
     std::string secretEmy = secret.empty() ? "true" : "false";
     std::string queryTime = BuildTimeInfo(getLockStatusTime_[LOCK_STATUS_START], getLockStatusTime_[LOCK_STATUS_END]);
     std::string extraData = "token isEmpty = " + tokenEmy + ", secret isEmpty = " + secretEmy + queryTime;
+    FAULT_POINT("unlock_user_screen_before_ece");
     int ret = 0;
     if ((ret = UnlockEceSece(user, token, secret)) != E_OK) {
         extraData += " UnlockScreen: " + BuildTimeInfo(startTime, StorageService::StorageRadar::RecordCurrentTime());
         StorageRadar::ReportUpdateUserAuth("UnlockUserScreen::UnlockEceSece", user, ret, "EL4", extraData);
         return ret;
     }
+    FAULT_POINT("unlock_user_screen_after_ece");
     if ((ret = UnlockUece(user, token, secret)) != E_OK) {
         extraData += " UnlockScreen: " + BuildTimeInfo(startTime, StorageService::StorageRadar::RecordCurrentTime());
         StorageRadar::ReportUpdateUserAuth("UnlockUserScreen::UnlockUece", user, ret, "EL5", extraData);
@@ -2018,6 +2046,7 @@ int KeyManager::GenerateAppkey(uint32_t userId, uint32_t hashId, std::string &ke
     }
     LOGD("[L3:KeyManager] GenerateAppkey: >>> ENTER <<< [userId=%{public}u, hashId=%{public}u, needReSet=%{public}d]",
         userId, hashId, needReSet);
+    FAULT_POINT("generate_app_key_entry");
     std::lock_guard<std::mutex> lock(keyMutex_);
     if (needReSet) {
         return GenerateAppkeyWithRecover(userId, hashId, keyId);
@@ -2099,6 +2128,7 @@ int32_t KeyManager::DeleteAppkey(uint32_t user, const std::string &keyId)
         StorageRadar::ReportFucBehavior("DeleteAppkey", user, "UECE not supported", -ENOTSUP);
         return -ENOTSUP;
     }
+    FAULT_POINT("delete_app_key_entry");
     std::lock_guard<std::mutex> lock(keyMutex_);
     auto el5Key = GetBaseKey(GetKeyDirByUserAndType(user, EL5_KEY));
     if (el5Key == nullptr) {
@@ -2170,40 +2200,65 @@ int KeyManager::CreateRecoverKey(uint32_t userId, uint32_t userType, const std::
     return E_OK;
 }
 
-int KeyManager::SetRecoverKey(const std::vector<uint8_t> &key)
+int KeyManager::SetRecoverKey(const std::vector<uint8_t> &key, bool needMountPath)
 {
     LOGI("[L3:KeyManager] SetRecoverKey: >>> ENTER <<< [key_len=%{public}zu]", key.size());
     if (RecoveryManager::GetInstance().SetRecoverKey(key) != E_OK) {
         LOGE("[L3:KeyManager] SetRecoverKey: <<< EXIT FAILED <<< [failed to set recovery key]");
         return E_SET_RECOVERY_KEY_ERR;
     }
+#ifdef PC_ENCRYPTION_EXTENSION
+    if (!needMountPath) {
+        LOGI("[L3:KeyManager] SetRecoverKey: <<< EXIT SUCCESS <<< [retval=0]");
+        return E_OK;
+    }
+    int32_t mountRet = MountRecoverPaths();
+    if (mountRet != E_OK) {
+        LOGE("[L3:KeyManager] SetRecoverKey: MountRecoverPaths failed, ret=%{public}d, key setting not rolled back",
+            mountRet);
+        return mountRet;
+    }
+#endif
     LOGI("[L3:KeyManager] SetRecoverKey: <<< EXIT SUCCESS <<< [retval=0]");
     return E_OK;
 }
+
+#if defined(RECOVER_KEY_TEE_ENVIRONMENT) || defined(PC_ENCRYPTION_EXTENSION)
+int32_t KeyManager::BindMountPath(const std::string &srcPath, const std::string &dstPath,
+    const std::string &funcName, int32_t umountErr, int32_t mountErr)
+{
+    errno = 0;
+    int32_t ret = UMount(dstPath);
+    if (ret != E_OK && errno != ENOENT && errno != EINVAL) {
+        LOGE("[L3:KeyManager] %{public}s: <<< EXIT FAILED <<< [failed to unmount, dst=%{public}s, err=%{public}d]",
+            funcName.c_str(), dstPath.c_str(), errno);
+        std::string extraData = "srcPath=" + srcPath + ",dstPath=" + dstPath +
+            ",kernelCode=" + std::to_string(errno);
+        StorageRadar::ReportUserManager(funcName, DEFAULT_REPAIR_USERID, umountErr, extraData);
+        return umountErr;
+    }
+    errno = 0;
+    ret = Mount(srcPath, dstPath, nullptr, MS_BIND, nullptr);
+    if (ret != E_OK) {
+        LOGE("[L3:KeyManager] %{public}s: <<< EXIT FAILED <<< [failed to bind mount, src=%{public}s,"
+            " dst=%{public}s, err=%{public}d]", funcName.c_str(), srcPath.c_str(), dstPath.c_str(), errno);
+        std::string extraData = "srcPath=" + srcPath + ",dstPath=" + dstPath +
+            ",kernelCode=" + std::to_string(errno);
+        StorageRadar::ReportUserManager(funcName, DEFAULT_REPAIR_USERID, mountErr, extraData);
+        return mountErr;
+    }
+    return E_OK;
+}
+#endif
 
 #ifdef RECOVER_KEY_TEE_ENVIRONMENT
 int32_t KeyManager::FileBasedEncryptfsMount()
 {
     LOGI("[L3:KeyManager] FileBasedEncryptfsMount: >>> ENTER <<<");
-    std::string srcPath = FILE_BASED_ENCRYPT_SRC_PATH;
-    std::string dstPath = FILE_BASED_ENCRYPT_DST_PATH;
-    errno = 0;
-    int32_t ret = UMount(dstPath);
-    if (ret != E_OK && errno != ENOENT && errno != EINVAL) {
-        LOGE("[L3:KeyManager] FileBasedEncryptfsMount: <<< EXIT FAILED <<< [failed to unmount file based encrypt fs,"
-            "err=%{public}d]", errno);
-        std::string extraData = "srcPath=" + srcPath + ",dstPath=" + dstPath + ",kernelCode=" + std::to_string(errno);
-        StorageRadar::ReportUserManager("FileBasedEncryptfsMount", DEFAULT_REPAIR_USERID, E_UMOUNT_FBE, extraData);
-        return E_UMOUNT_FBE;
-    }
-    errno = 0;
-    ret = Mount(srcPath, dstPath, nullptr, MS_BIND, nullptr);
-    if (ret != E_OK && errno != EEXIST && errno != EBUSY) {
-        LOGE("[L3:KeyManager] FileBasedEncryptfsMount: <<< EXIT FAILED <<< [failed to bind mount file based encrypt"
-            "fs, err=%{public}d]", errno);
-        std::string extraData = "srcPath=" + srcPath + ",dstPath=" + dstPath + ",kernelCode=" + std::to_string(errno);
-        StorageRadar::ReportUserManager("FileBasedEncryptfsMount", DEFAULT_REPAIR_USERID, E_MOUNT_FBE, extraData);
-        return E_MOUNT_FBE;
+    int32_t ret = BindMountPath(FILE_BASED_ENCRYPT_SRC_PATH, FILE_BASED_ENCRYPT_DST_PATH,
+        "FileBasedEncryptfsMount", E_UMOUNT_FBE, E_MOUNT_FBE);
+    if (ret != E_OK) {
+        return ret;
     }
     LOGI("[L3:KeyManager] FileBasedEncryptfsMount: <<< EXIT SUCCESS <<< [retval=0]");
     return E_OK;
@@ -2253,6 +2308,29 @@ int32_t KeyManager::InstallEmptyUserKeyForRecovery(uint32_t userId)
     }
     LOGI("[L3:KeyManager] InstallEmptyUserKeyForRecovery: <<< EXIT <<< [retval=%{public}d]", ret);
     return ret;
+}
+#endif
+
+#ifdef PC_ENCRYPTION_EXTENSION
+int32_t KeyManager::MountRecoverPaths()
+{
+    LOGI("[L3:KeyManager] MountRecoverPaths: >>> ENTER <<<");
+    const std::vector<std::pair<const char *, const char *>> mountPairs = {
+        {RECOVER_PIN_SRC_PATH, RECOVER_PIN_DST_PATH},
+        {RECOVER_SD_SRC_PATH, RECOVER_SD_DST_PATH},
+        {RECOVER_USERAUTH_SRC_PATH, RECOVER_USERAUTH_DST_PATH},
+        {FILE_BASED_ENCRYPT_SRC_PATH, FILE_BASED_ENCRYPT_DST_PATH},
+        {RECOVER_FBE4_SRC_PATH, RECOVER_FBE4_DST_PATH},
+    };
+    for (const auto &[srcPath, dstPath] : mountPairs) {
+        int32_t ret = BindMountPath(srcPath, dstPath, "MountRecoverPaths",
+            E_UMOUNT_RECOVER_KEY, E_MOUNT_RECOVER_KEY);
+        if (ret != E_OK) {
+            return ret;
+        }
+    }
+    LOGI("[L3:KeyManager] MountRecoverPaths: <<< EXIT SUCCESS <<< [retval=0]");
+    return E_OK;
 }
 #endif
 
@@ -2324,6 +2402,7 @@ int KeyManager::InActiveUserKey(unsigned int user)
         LOGW("[L3:KeyManager] InActiveUserKey: fscrypt syspara not found or encryption not enabled");
         return 0;
     }
+    FAULT_POINT("inactive_user_key_entry");
     std::lock_guard<std::mutex> lock(keyMutex_);
     KeyType types[] = { EL2_KEY, EL3_KEY, EL4_KEY, EL5_KEY };
     int ret = 0;
@@ -2416,6 +2495,7 @@ int KeyManager::LockUserScreen(uint32_t user)
             saveLockScreenStatus[user]);
         return 0;
     }
+    FAULT_POINT("lock_user_screen_before_lock");
     auto el5Key = GetUserElKey(user, EL5_KEY, false);
     saveESecretStatus[user] = true;
     if (el5Key != nullptr && el5Key->LockUece(saveESecretStatus[user]) != E_OK) {
@@ -2931,6 +3011,7 @@ int KeyManager::TryToFixUeceKey(unsigned int userId,
 int KeyManager::RestoreUserKey(uint32_t userId, KeyType type)
 {
     LOGI("[L3:KeyManager] RestoreUserKey(Migrate): >>> ENTER <<< [userId=%{public}u, type=%{public}d]", userId, type);
+    FAULT_POINT("restore_user_key_entry");
     std::string dir = GetKeyDirByUserAndType(userId, type);
     if (dir == "") {
         LOGE("[L3:KeyManager] RestoreUserKey(Migrate): <<< EXIT FAILED <<< [invalid type=%{public}u]", type);

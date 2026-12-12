@@ -51,7 +51,7 @@ interface OHOS.StorageDaemon.IStorageDaemon{
      [ipccode 34] void DeleteAppkey([in] unsigned int userId, [in] String keyId);
      [ipccode 38] void CreateRecoverKey([in] unsigned int userId, [in] unsigned int userType,
                                         [in] unsigned char[] token,[in] unsigned char[] secret);
-     [ipccode 39] void SetRecoverKey([in] unsigned char[] key);
+     [ipccode 39] void SetRecoverKey([in] unsigned char[] key, [in] boolean needMountPath);
      // app file share api
      [ipccode 24] int[] CreateShareFile([in] StorageFileRawData rawData,
                                         [in] unsigned int tokenId, [in] unsigned int flag);
@@ -121,9 +121,10 @@ interface OHOS.StorageDaemon.IStorageDaemon{
                                      [in] String partitionType,
                                      [in] int partitionNum);
      [ipccode 207] void Check([in] String devPath,
-                              [in] String fsType);
+                              [in] String fsType,
+                              [in] boolean autoFix);
      [ipccode 208] void Repair([in] String devPath,
-                              [in] String fsType);
+                               [in] String fsType);
      [ipccode 209] void SetLabel([in] String devPath,
                                  [in] String fsType,
                                  [in] String label);
@@ -160,7 +161,7 @@ interface OHOS.StorageDaemon.IStorageDaemon{
      [ipccode 257] void Burn([in] String devPath, [in] String burnOptions, [in] String fsType);
      [ipccode 258] void GetVolumeOpProcess([in] String volumeId, [out] int process);
      [ipccode 259] void VerifyBurnData([in] String devPath, [in] int verType);
-    [ipccode 260] void SetDirEncryptionPolicyWithKeyDesc([in] String dirPath, [in] unsigned int level, [in] String keyDesc);
+     [ipccode 260] void SetDirEncryptionPolicyWithKeyDesc([in] String dirPath, [in] unsigned int level, [in] String keyDesc);
      [ipccode 261] void GetDiskSize([in] String devName, [out] unsigned long size);
      [ipccode 263] void ExecuteCommand([in] String[] cmd, [out] int execRet, [out] String[] output);
      [ipccode 264] void CreateDmLinear([in] String sourceDevPath,
@@ -170,4 +171,8 @@ interface OHOS.StorageDaemon.IStorageDaemon{
      [ipccode 266] void UMountCloudDiskFuse([in] int userId, [in] String path);
      [ipccode 267] void MountUdmfClipFuse([in] int userId, [in] String path, [out] FileDescriptor fuseFd);
      [ipccode 268] void UMountUdmfClipFuse([in] int userId, [in] String path);
+     [ipccode 269] void GetBurnFileList([in] String srcDir, [in] int offset, [in] int pageSize,
+         [out] String[] fileList, [out] boolean hasMore);
+     [ipccode 271] void GetDiskPowerCycleCount([in] String devName, [out] unsigned long powerCycleCount);
+     [ipccode 272] void GetDiskPowerOnHours([in] String devName, [out] unsigned long powerOnHours);
 }

@@ -17,6 +17,7 @@ import("//foundation/filemanagement/storage_service/services/storage_space_manag
 
 # 本目录下 ohos_unittest 共用：聚合 innerkits IDL 公开头、子系统 config、utils/mock 等；新增用例 configs 仅填本项即可。
 config("storage_space_manager_unittest_common") {
+  include_dirs = [ "${storage_space_manager_path}/interfaces/innerkits" ]
   configs = [
     "${storage_space_manager_path}/interfaces/innerkits:storage_space_manager_idl_public_config",
     "${storage_space_manager_path}/services/storage_space_manager:storage_space_manager_config",
@@ -47,6 +48,7 @@ group("storage_space_manager_ut") {
     ":bundle_manager_adapter_proxy_unittest",
     ":clean_record_store_unittest",
     ":clean_record_datashare_stub_unittest",
+    ":public_dir_size_connector_unittest",
   ]
 }
 
@@ -116,6 +118,7 @@ ohos_unittest("cache_clean_controller_unittest") {
 
   sources = [
     "cache_clean_controller_test.cpp",
+    "cache_clean_controller_load_quota_test.cpp",
   ]
 
   deps = [
@@ -136,6 +139,7 @@ ohos_unittest("cache_clean_controller_unittest") {
     "hilog:libhilog",
     "json:nlohmann_json_static",
     "relational_store:native_rdb",
+    "samgr:samgr_proxy",
   ]
 
   if (defined(global_parts_info) && defined(global_parts_info.resourceschedule_device_usage_statistics)) {
@@ -328,7 +332,26 @@ ohos_unittest("clean_record_store_unittest") {
   ]
 }
 
-# CleanRecordDataShareStub Unit Test
+# PublicDirSizeConnector Unit Test
+ohos_unittest("public_dir_size_connector_unittest") {
+  module_out_path = "storage_service/storage_service/storage_space_manager"
+
+  configs = [
+    ":storage_space_manager_unittest_common",
+  ]
+
+  sources = [
+    "public_dir_size_connector_test.cpp",
+    "../../services/storage_space_manager/src/file_data_service/public_dir_size_connector.cpp",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+  ]
+}
 ohos_unittest("clean_record_datashare_stub_unittest") {
   module_out_path = "storage_service/storage_service/storage_space_manager"
 

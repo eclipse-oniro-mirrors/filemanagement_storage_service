@@ -33,7 +33,7 @@ public:
     MOCK_METHOD3(Unmount, int32_t(const std::string &, const std::string &, bool));
     MOCK_METHOD5(FormatVolume, int32_t(const std::string &, const std::string &,
                                        const std::string &, const std::string &, const int32_t));
-    MOCK_METHOD2(Check, int32_t(const std::string &, const std::string &));
+    MOCK_METHOD3(Check, int32_t(const std::string &, const std::string &, bool));
     MOCK_METHOD2(Repair, int32_t(const std::string &, const std::string &));
     MOCK_METHOD3(SetLabel, int32_t(const std::string &, const std::string &, const std::string &));
     MOCK_METHOD4(ReadMetadata, int32_t(const std::string &, std::string &, std::string &, std::string &));
@@ -76,7 +76,7 @@ public:
     MOCK_METHOD2(GetUserNeedActiveStatus, int32_t(uint32_t, bool &));
     MOCK_METHOD4(CreateRecoverKey, int32_t (uint32_t, uint32_t, const std::vector<uint8_t> &,
                                             const std::vector<uint8_t> &));
-    MOCK_METHOD1(SetRecoverKey, int32_t (const std::vector<uint8_t> &));
+    MOCK_METHOD2(SetRecoverKey, int32_t (const std::vector<uint8_t> &, bool));
     MOCK_METHOD3(ResetSecretWithRecoveryKey, int32_t(uint32_t, uint32_t, const std::vector<uint8_t> &));
     MOCK_METHOD2(MountMediaFuse, int32_t (int32_t, int32_t &));
     MOCK_METHOD1(UMountMediaFuse, int32_t (int32_t));
@@ -133,6 +133,9 @@ public:
     MOCK_METHOD3(ExecuteCommand, int32_t(const std::vector<std::string> &, int32_t &, std::vector<std::string> &));
     MOCK_METHOD4(CreateDmLinear, int32_t(const std::string &,
                                         uint64_t, uint64_t, uint64_t &));
+    MOCK_METHOD5(GetBurnFileList, int32_t(const std::string &, int32_t, int32_t, std::vector<std::string> &, bool &));
+    MOCK_METHOD2(GetDiskPowerCycleCount, int32_t(const std::string &, uint64_t &));
+    MOCK_METHOD2(GetDiskPowerOnHours, int32_t(const std::string &, uint64_t &));
 };
 }  // namespace StorageDaemon
 }  // namespace OHOS

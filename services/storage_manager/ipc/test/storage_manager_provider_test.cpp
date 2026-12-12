@@ -70,11 +70,11 @@ int AccessTokenKit::GetNativeTokenInfo(AccessTokenID tokenID, NativeTokenInfo& n
 }
 }
 
-pid_t g_testCallingUid = 9999;
+pid_t g_testCallingAppUid = 9999;
 namespace OHOS {
-pid_t IPCSkeleton::GetCallingUid()
+pid_t IPCSkeleton::GetCallingAppUid()
 {
-    return g_testCallingUid;
+    return g_testCallingAppUid;
 }
 
 uint32_t IPCSkeleton::GetCallingTokenID()
@@ -736,7 +736,7 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_SetRecoverKey_00
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_SetRecoverKey_001 start";
     ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
     std::vector<uint8_t> key = {0x01, 0x02, 0x03};
-    auto ret = storageManagerProviderTest_->SetRecoverKey(key);
+    auto ret = storageManagerProviderTest_->SetRecoverKey(key, false);
     EXPECT_EQ(ret, E_PERMISSION_DENIED);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_SetRecoverKey_001 end";
 }
