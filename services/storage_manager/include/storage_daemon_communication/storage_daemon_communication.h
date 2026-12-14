@@ -107,6 +107,9 @@ public:
     // udmf clip fuse
     int32_t MountUdmfClipFuse(int32_t userId, const std::string &path, int32_t &fuseFd);
     int32_t UMountUdmfClipFuse(int32_t userId, const std::string &path);
+    // common fuse
+    int32_t CommonFuseMount(int32_t userId, const std::string &path, int32_t callUid, int32_t &fuseFd);
+    int32_t CommonFuseUMount(int32_t userId, const std::string &path, int32_t callUid);
     // file lock
     int32_t IsFileOccupied(const std::string &path, const std::vector<std::string> &inputList,
         std::vector<std::string> &outputList, bool &isOccupy);

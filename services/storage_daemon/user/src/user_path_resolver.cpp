@@ -45,6 +45,8 @@ constexpr const char *FIELDS_PATH = "path";
 constexpr const char *FIELDS_MODE = "mode";
 constexpr const char *FIELDS_UID = "uid";
 constexpr const char *FIELDS_GID = "gid";
+constexpr const char *FIELDS_DEST_PATH_PREFIX = "dest-path-prefix";
+constexpr const char *FIELDS_MOUNT_OPT = "mount-opt";
 
 // 可选属性
 constexpr const char *FIELDS_OPTIONS = "options";
@@ -67,6 +69,7 @@ constexpr const char *JSON_KEY_VIRTUAL = "virtual";
 constexpr const char *JSON_KEY_APPDATA_MOUNT = "appdata-mount";
 constexpr const char *JSON_KEY_APPDATA_MOUNT_STARTUP = "appdata-mount-startup";
 constexpr const char *JSON_KEY_HMDFS_MOUNT = "hmdfs-mount";
+constexpr const char *JSON_KEY_FUSE_MOUNT = "fuse-mount";
 
 static const std::unordered_map<std::string, unsigned long> MOUNT_FLAGS_MAP {
     {"rec", MS_REC},    // 递归挂载
@@ -133,6 +136,18 @@ void from_json(const nlohmann::json &j, MountNodeInfo &mountNodeInfo)
     
     if (j.contains(FIELDS_DATA) && j[FIELDS_DATA].is_string()) {
         mountNodeInfo.data = j[FIELDS_DATA].get<std::string>();
+    }
+
+    if (j.contains(FIELDS_UID) && j[FIELDS_UID].is_string()) {
+        mountNodeInfo.uid = j[FIELDS_UID].get<std::string>();
+    }
+
+    if (j.contains(FIELDS_DEST_PATH_PREFIX) && j[FIELDS_DEST_PATH_PREFIX].is_string()) {
+        mountNodeInfo.destPathPrefix = j[FIELDS_DEST_PATH_PREFIX].get<std::string>();
+    }
+
+    if (j.contains(FIELDS_MOUNT_OPT) && j[FIELDS_MOUNT_OPT].is_string()) {
+        mountNodeInfo.mountOpt = j[FIELDS_MOUNT_OPT].get<std::string>();
     }
 
     mountNodeInfo.mountFlags = 0;
@@ -319,6 +334,11 @@ int32_t UserPathResolver::GetAppDataMountStartupNodeList(int32_t userId, std::ve
 int32_t UserPathResolver::GetHmdfsMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList)
 {
     return GetMountNodeList(userId, {JSON_KEY_HMDFS_MOUNT}, mountNodeList);
+}
+
+int32_t UserPathResolver::GetFuseMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList)
+{
+    return GetMountNodeList(userId, {JSON_KEY_FUSE_MOUNT}, mountNodeList);
 }
 
 

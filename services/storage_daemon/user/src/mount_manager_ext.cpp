@@ -501,5 +501,58 @@ int32_t MountManager::UMountUdmfClipFuse(int32_t userId, const std::string &path
     LOGI("[L2:MountManager] UMountUdmfClipFuse: <<< EXIT SUCCESS <<< delayTime = %{public}s", delay.c_str());
     return E_OK;
 }
+
+int32_t MountManager::CommonFuseMount(int32_t userId, const std::string &path, const MountNodeInfo &config,
+    int32_t &fuseFd)
+{
+    LOGI("[L2:MountManager] CommonFuseMount: >>> ENTER <<< userId=%{public}d, path=%{public}s",
+        userId, path.c_str());
+    CommonFuseUMount(userId, path);
+    auto startTime = StorageService::StorageRadar::RecordCurrentTime();
+    fuseFd = open("/dev/fuse", O_RDWR);
+    if (fuseFd < 0) {
+        LOGE("[L2:MountManager] CommonFuseMount: <<< EXIT FAILED <<< open /dev/fuse fail, errno=%{public}d",
+            errno);
+        return E_OPEN_FUSE;
+    }
+    auto delay = StorageService::StorageRadar::ReportDuration("OPEN: COMMON FUSE", startTime,
+        StorageService::DELAY_TIME_THRESH_HIGH, userId);
+    LOGI("[L2:MountManager] CommonFuseMount: open fuse end, delayTime = %{public}s.", delay.c_str());
+    string opt = StringPrintf("fd=%i,%s", fuseFd, config.mountOpt.c_str());
+    startTime = StorageService::StorageRadar::RecordCurrentTime();
+    int ret = Mount("/dev/fuse", path.c_str(), "fuse", config.mountFlags, opt.c_str());
+    if (ret) {
+        LOGE("[L2:MountManager] CommonFuseMount: <<< EXIT FAILED <<< mount fuse failed, ret=%{public}d,"
+            "errno=%{public}d, path=%{public}s", ret, errno, path.c_str());
+        close(fuseFd);
+        std::string extraData = "dstPath=" + path + ",kernelCode=" + to_string(errno);
+        StorageRadar::ReportUserManager("CommonFuseMount", userId, E_MOUNT_COMMON_FUSE, extraData);
+        return E_MOUNT_COMMON_FUSE;
+    }
+    delay = StorageService::StorageRadar::ReportDuration("MOUNT: COMMON FUSE", startTime,
+        StorageService::DELAY_TIME_THRESH_HIGH, userId);
+    LOGI("[L2:MountManager] CommonFuseMount: <<< EXIT SUCCESS <<< fuseFd=%{public}d, delayTime = %{public}s",
+         fuseFd, delay.c_str());
+    return E_OK;
+}
+
+int32_t MountManager::CommonFuseUMount(int32_t userId, const std::string &path)
+{
+    LOGI("[L2:MountManager] CommonFuseUMount: >>> ENTER <<< userId=%{public}d, path=%{public}s",
+        userId, path.c_str());
+    auto startTime = StorageService::StorageRadar::RecordCurrentTime();
+    int32_t ret = UMount2(path, MNT_DETACH);
+    if (ret != E_OK && errno != ENOENT && errno != EINVAL) {
+        LOGE("[L2:MountManager] CommonFuseUMount: <<< EXIT FAILED <<< umount failed, ret=%{public}d,"
+            "errno=%{public}d, path=%{public}s", ret, errno, path.c_str());
+        std::string extraData = "dstPath=" + path + ",kernelCode=" + to_string(errno);
+        StorageRadar::ReportUserManager("CommonFuseUMount", userId, E_UMOUNT_COMMON_FUSE, extraData);
+        return E_UMOUNT_COMMON_FUSE;
+    }
+    auto delay = StorageService::StorageRadar::ReportDuration("UMOUNT2: UMOUNT COMMON FUSE",
+        startTime, StorageService::DELAY_TIME_THRESH_HIGH, userId);
+    LOGI("[L2:MountManager] CommonFuseUMount: <<< EXIT SUCCESS <<< delayTime = %{public}s", delay.c_str());
+    return E_OK;
+}
 } // namespace StorageDaemon
 } // namespace OHOS

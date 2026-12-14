@@ -294,7 +294,9 @@ enum StorageDaemonFunction {
     FUNC_GET_DIR_LIST_SPACE = 61,
     FUNC_SET_STOP_SCAN_FLAG = 62,
     FUNC_GET_DATA_SIZE_BY_PATH = 63,
-    FUNC_GET_RMG_RESOURCE_SIZE = 64
+    FUNC_GET_RMG_RESOURCE_SIZE = 64,
+    FUNC_MOUNT_COMMON_FUSE = 66,
+    FUNC_UMOUNT_COMMON_FUSE = 67
 };
 
 static const int IPC_CODES[] = {
@@ -304,7 +306,7 @@ static const int IPC_CODES[] = {
     31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
     41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
     51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
-    61, 62, 63, 64, 65
+    61, 62, 63, 64, 65, 66, 67
 };
 
 static void HandleBasicStorageOps(FuzzedDataProvider& provider,
@@ -704,6 +706,21 @@ static void HandleFuseMountOps(FuzzedDataProvider& provider,
         case FUNC_MOUNT_USB_FUSE: {
             break;
         }
+        case FUNC_MOUNT_COMMON_FUSE: {
+            int userId = provider.ConsumeIntegral<int>();
+            std::string path = provider.ConsumeRandomLengthString();
+            int callUid = provider.ConsumeIntegral<int>();
+            int fuseFd = -1;
+            providerObj->CommonFuseMount(userId, path, callUid, fuseFd);
+            break;
+        }
+        case FUNC_UMOUNT_COMMON_FUSE: {
+            int userId = provider.ConsumeIntegral<int>();
+            std::string path = provider.ConsumeRandomLengthString();
+            int callUid = provider.ConsumeIntegral<int>();
+            providerObj->CommonFuseUMount(userId, path, callUid);
+            break;
+        }
         default: break;
     }
 }
@@ -894,6 +911,7 @@ static void DispatchStorageDaemonFunction(FuzzedDataProvider& provider,
         {FUNC_SET_BUNDLE_QUOTA, FUNC_UPDATE_MEMORY_PARA, HandleQuotaMemoryOps},
         {FUNC_MOUNT_DFS_DOCS, FUNC_GET_USER_NEED_ACTIVE_STATUS, HandleDfsEncryptOps},
         {FUNC_MOUNT_MEDIA_FUSE, FUNC_MOUNT_USB_FUSE, HandleFuseMountOps},
+        {FUNC_MOUNT_COMMON_FUSE, FUNC_UMOUNT_COMMON_FUSE, HandleFuseMountOps},
         {FUNC_IS_FILE_OCCUPIED, FUNC_GET_ANCO_SIZE_DATA, HandleFileAncoOps},
         {FUNC_MOUNT_DIS_SHARE_FILE, FUNC_UNREGISTER_UEEC_ACTIVATION_CALLBACK, HandleDisShareUeceOps},
         {FUNC_INACTIVE_USER_PUBLIC_DIR_KEY, FUNC_SET_DIR_ENCRYPTION_POLICY, HandlePublicDirEncryptOps},

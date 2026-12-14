@@ -46,6 +46,9 @@ struct MountNodeInfo {
     std::string fsType;
     unsigned long mountFlags;
     std::string data;
+    std::string uid;
+    std::string destPathPrefix;
+    std::string mountOpt;
 
     // 可选参数
     bool createDstPath = false;
@@ -76,6 +79,7 @@ public:
     static int32_t GetVirtualPath(int32_t userId, std::vector<DirInfo> &dirInfoList);
     static int32_t GetAppDataMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList);
     static int32_t GetHmdfsMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList);
+    static int32_t GetFuseMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList);
     static int32_t GetAppDataMountStartupNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList);
 
 private:

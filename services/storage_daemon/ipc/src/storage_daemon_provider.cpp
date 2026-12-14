@@ -2062,6 +2062,119 @@ int32_t StorageDaemonProvider::UMountUdmfClipFuse(int32_t userId, const std::str
     return err;
 }
 
+int32_t StorageDaemonProvider::MatchFuseMountConfig(int32_t userId, const std::string &path,
+    int32_t callUid, MountNodeInfo &matchedConfig)
+{
+    std::vector<MountNodeInfo> configList;
+    UserPathResolver::GetFuseMountNodeList(userId, configList);
+    bool uidMatched = false;
+    for (const auto &config : configList) {
+        int32_t configUid = 0;
+        if (!ConvertStringToInt32(config.uid, configUid)) {
+            continue;
+        }
+        if (configUid != callUid) {
+            continue;
+        }
+        uidMatched = true;
+        matchedConfig = config;
+    }
+    if (!uidMatched) {
+        LOGE("[L1:StorageDaemonProvider] MatchFuseMountConfig: callUid=%{public}d not in whitelist", callUid);
+        return E_PERMISSION_DENIED;
+    }
+    if (matchedConfig.destPathPrefix.empty() || matchedConfig.mountOpt.empty()) {
+        LOGE("[L1:StorageDaemonProvider] MatchFuseMountConfig: matchedConfig is invalid");
+        return E_PARAMS_INVALID;
+    }
+    char resolvedPath[PATH_MAX] = {0};
+    if (realpath(path.c_str(), resolvedPath) == nullptr) {
+        LOGE("[L1:StorageDaemonProvider] MatchFuseMountConfig: realpath failed, path=%{public}s, errno=%{public}d",
+            path.c_str(), errno);
+        return E_PARAMS_INVALID;
+    }
+    std::string resolved(resolvedPath);
+    const std::string &prefix = matchedConfig.destPathPrefix;
+    if (resolved != prefix && resolved.find(prefix + "/") != 0) {
+        LOGE("[L1:StorageDaemonProvider] MatchFuseMountConfig: path invalid, resolved=%{public}s", resolved.c_str());
+        return E_PARAMS_INVALID;
+    }
+    return E_OK;
+}
+
+int32_t StorageDaemonProvider::CommonFuseMount(int32_t userId, const std::string &path, int32_t callUid,
+    int32_t &fuseFd)
+{
+    std::lock_guard<std::mutex> lock(fuseMountMutex_);
+    LOGI("[L1:StorageDaemonProvider] CommonFuseMount: >>> ENTER <<< userId=%{public}d, path=%{public}s,"
+        "callUid=%{public}d", userId, path.c_str(), callUid);
+    HiAudit::GetInstance().WriteStart("CommonFuseMount", "userId:" + std::to_string(userId) + ",path:" + path +
+        ",callUid:" + std::to_string(callUid));
+    auto appUid = IPCSkeleton::GetCallingAppUid();
+    if (appUid != STORAGE_MANAGER_UID) {
+        LOGE("[L1:StorageDaemonProvider] CommonFuseMount: <<< EXIT FAILED <<< uid=%{public}d is invalid", appUid);
+        HiAudit::GetInstance().WriteEnd("CommonFuseMount", E_PERMISSION_DENIED);
+        return E_PERMISSION_DENIED;
+    }
+    int32_t err = CheckUserIdRange(userId);
+    if (err != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseMount", err);
+        return err;
+    }
+    MountNodeInfo matchedConfig;
+    err = MatchFuseMountConfig(userId, path, callUid, matchedConfig);
+    if (err != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseMount", err);
+        return err;
+    }
+    fuseFd = -1;
+    err = MountManager::GetInstance().CommonFuseMount(userId, path, matchedConfig, fuseFd);
+    HiAudit::GetInstance().WriteEnd("CommonFuseMount", err);
+    if (err == E_OK) {
+        LOGI("[L1:StorageDaemonProvider] CommonFuseMount: <<< EXIT SUCCESS <<< userId=%{public}d, fuseFd=%{public}d",
+            userId, fuseFd);
+    } else {
+        LOGE("[L1:StorageDaemonProvider] CommonFuseMount: <<< EXIT FAILED <<< userId=%{public}d, ret=%{public}d",
+            userId, err);
+    }
+    return err;
+}
+
+int32_t StorageDaemonProvider::CommonFuseUMount(int32_t userId, const std::string &path, int32_t callUid)
+{
+    std::lock_guard<std::mutex> lock(fuseMountMutex_);
+    LOGI("[L1:StorageDaemonProvider] CommonFuseUMount: >>> ENTER <<< userId=%{public}d, path=%{public}s,"
+        "callUid=%{public}d", userId, path.c_str(), callUid);
+    HiAudit::GetInstance().WriteStart("CommonFuseUMount",
+        "userId: " + std::to_string(userId) + " path: " + path + " callUid: " + std::to_string(callUid));
+    auto appUid = IPCSkeleton::GetCallingAppUid();
+    if (appUid != STORAGE_MANAGER_UID) {
+        LOGE("[L1:StorageDaemonProvider] CommonFuseUMount: <<< EXIT FAILED <<< uid=%{public}d is invalid", appUid);
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", E_PERMISSION_DENIED);
+        return E_PERMISSION_DENIED;
+    }
+    int32_t err = CheckUserIdRange(userId);
+    if (err != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", err);
+        return err;
+    }
+    MountNodeInfo matchedConfig;
+    err = MatchFuseMountConfig(userId, path, callUid, matchedConfig);
+    if (err != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", err);
+        return err;
+    }
+    err = MountManager::GetInstance().CommonFuseUMount(userId, path);
+    HiAudit::GetInstance().WriteEnd("CommonFuseUMount", err);
+    if (err == E_OK) {
+        LOGI("[L1:StorageDaemonProvider] CommonFuseUMount: <<< EXIT SUCCESS <<< userId=%{public}d", userId);
+    } else {
+        LOGE("[L1:StorageDaemonProvider] CommonFuseUMount: <<< EXIT FAILED <<< userId=%{public}d, ret=%{public}d",
+            userId, err);
+    }
+    return err;
+}
+
 int32_t StorageDaemonProvider::IsFileOccupied(const std::string &path,
                                               const std::vector<std::string> &inputList,
                                               std::vector<std::string> &outputList,

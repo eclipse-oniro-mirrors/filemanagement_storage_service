@@ -1540,6 +1540,53 @@ int32_t StorageManagerProvider::UMountUdmfClipFuse(int32_t userId, const std::st
     return err;
 }
 
+int32_t StorageManagerProvider::CommonFuseMount(int32_t userId, const std::string &path, int32_t &fuseFd)
+{
+    LOGI("StorageManagerProvider::CommonFuseMount, userId:%{public}d, path:%{public}s", userId, path.c_str());
+    int32_t err = CheckUserIdRange(userId);
+    if (err != E_OK) {
+        return err;
+    }
+    if (!CheckClientPermission(PERMISSION_STORAGE_MANAGER)) {
+        LOGE("CommonFuseMount CheckClientPermission failed");
+        return E_PERMISSION_DENIED;
+    }
+    if (IsFilePathInvalid(path)) {
+        return E_PARAMS_INVALID;
+    }
+    auto callUid = IPCSkeleton::GetCallingAppUid();
+    std::string message = "CommonFuseMount Begin, path:" + path + ",uid:" + std::to_string(callUid);
+    StorageRadar::ReportFucBehavior("CommonFuseMount", userId, message, E_OK);
+    fuseFd = -1;
+    auto& sdCommunication = StorageDaemonCommunication::GetInstance();
+    err = sdCommunication.CommonFuseMount(userId, path, callUid, fuseFd);
+    StorageRadar::ReportFucBehavior("CommonFuseMount", userId, "CommonFuseMount End", err);
+    return err;
+}
+
+int32_t StorageManagerProvider::CommonFuseUMount(int32_t userId, const std::string &path)
+{
+    LOGI("StorageManagerProvider::CommonFuseUMount, userId:%{public}d, path:%{public}s", userId, path.c_str());
+    int32_t err = CheckUserIdRange(userId);
+    if (err != E_OK) {
+        return err;
+    }
+    if (!CheckClientPermission(PERMISSION_STORAGE_MANAGER)) {
+        LOGE("CommonFuseUMount CheckClientPermission failed");
+        return E_PERMISSION_DENIED;
+    }
+    if (IsFilePathInvalid(path)) {
+        return E_PARAMS_INVALID;
+    }
+    auto callUid = IPCSkeleton::GetCallingAppUid();
+    std::string message = "CommonFuseUMount Begin, path:" + path + ",uid:" + std::to_string(callUid);
+    StorageRadar::ReportFucBehavior("CommonFuseUMount", userId, message, E_OK);
+    auto& sdCommunication = StorageDaemonCommunication::GetInstance();
+    err = sdCommunication.CommonFuseUMount(userId, path, callUid);
+    StorageRadar::ReportFucBehavior("CommonFuseUMount", userId, "CommonFuseUMount End", err);
+    return err;
+}
+
 int32_t StorageManagerProvider::IsFileOccupied(const std::string &path,
                                                const std::vector<std::string> &inputList,
                                                std::vector<std::string> &outputList,

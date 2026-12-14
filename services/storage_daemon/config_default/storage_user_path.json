@@ -847,6 +847,12 @@
             "gid": 0
         },
         {
+            "path": "/mnt/data/<userId>/fuse",
+            "mode": "0711",
+            "uid": 0,
+            "gid": 0
+        },
+        {
             "path": "/mnt/data/<userId>/userExternal",
             "mode": "02771",
             "uid": 1006,
@@ -881,6 +887,12 @@
             "mode": "0771",
             "uid": 3816,
             "gid": 3816
+        },
+        {
+            "path": "/mnt/data/<userId>/fuse/anco_fuse",
+            "mode": "0711",
+            "uid": 0,
+            "gid": 0
         }
     ],
     "virtual": [
