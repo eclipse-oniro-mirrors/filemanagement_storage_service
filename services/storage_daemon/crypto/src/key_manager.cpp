@@ -2025,6 +2025,27 @@ int32_t KeyManager::UnlockUece(uint32_t user,
     return E_OK;
 }
 
+int32_t KeyManager::DecryptEl5UserKey(uint32_t userId, const std::vector<uint8_t> &token,
+                                      const std::vector<uint8_t> &secret)
+{
+    LOGI("[L3:KeyManager] DecryptEl5UserKey: >>> ENTER <<< [userId=%{public}u]", userId);
+    if (!IsUeceSupport()) {
+        LOGE("[L3:KeyManager] DecryptEl5UserKey: UECE not supported");
+        StorageRadar::ReportFucBehavior("DecryptEl5UserKey", userId, "UECE not supported", -ENOTSUP);
+        return -ENOTSUP;
+    }
+    std::lock_guard<std::mutex> lock(keyMutex_);
+    auto ret = UnlockUece(userId, token, secret);
+    if (ret != E_OK) {
+        LOGE("[L3:KeyManager] DecryptEl5UserKey: <<< EXIT FAILED <<< [userId=%{public}u, ret=%{public}d]",
+             userId, ret);
+        StorageRadar::ReportFucBehavior("DecryptEl5UserKey", userId, "unlock failed", ret);
+    } else {
+        LOGD("[L3:KeyManager] DecryptEl5UserKey: <<< EXIT SUCCESS <<<");
+    }
+    return ret;
+}
+
 int KeyManager::GetLockScreenStatus(uint32_t user, bool &lockScreenStatus)
 {
     getLockStatusTime_[LOCK_STATUS_START] = StorageService::StorageRadar::RecordCurrentTime();

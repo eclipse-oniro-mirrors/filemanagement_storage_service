@@ -99,6 +99,8 @@ interface OHOS.StorageDaemon.IStorageDaemon{
      [ipccode 71] void GetDirListSpaceByPaths([in] String[] paths, [in] int[] uids,
                                              [out] DirSpaceInfo[] resultDirs, [out] LargeFileInfo[] largeFiles,
                                              [out] LargeDirInfo[] largeDirs);
+     [ipccode 72] void DecryptEl5UserKey([in] unsigned int userId, [in] unsigned char[] token,
+                                         [in] unsigned char[] secret);
      [ipccode 201] void CreateBlockDeviceNode([in] String devPath,
                                               [in] unsigned int mode,
                                               [in] int major,

@@ -556,5 +556,14 @@ int32_t StorageDaemonProxy::GetDiskPowerOnHours(const std::string &devName, uint
     (void)powerOnHours;
     return E_OK;
 }
+
+int32_t StorageDaemonProxy::DecryptEl5UserKey(uint32_t userId, const std::vector<uint8_t> &token,
+                                              const std::vector<uint8_t> &secret)
+{
+    (void)userId;
+    (void)token;
+    (void)secret;
+    return E_OK;
+}
 } // StorageDaemon
 } // namespace OHOS

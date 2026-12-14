@@ -3880,5 +3880,144 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_GetDiskPowerOnHour
 }
 #endif
 
+/**
+ * @tc.name: StorageDaemonProviderTest_DecryptEl5UserKey_001
+ * @tc.desc: Verify DecryptEl5UserKey returns E_PERMISSION_DENIED when uid is invalid.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_DecryptEl5UserKey_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_001 start";
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    SetCallingUid(DISK_MANAGER_UID);
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+#else
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_001 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_DecryptEl5UserKey_002
+ * @tc.desc: Verify DecryptEl5UserKey returns E_PARAMS_INVALID when token is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_DecryptEl5UserKey_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_002 start";
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    std::vector<uint8_t> token = {};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    SetCallingUid(STORAGE_MANAGER_UID);
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+#else
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_002 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_DecryptEl5UserKey_003
+ * @tc.desc: Verify DecryptEl5UserKey returns E_USERID_RANGE when userId is out of range.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_DecryptEl5UserKey_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_003 start";
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    SetCallingUid(STORAGE_MANAGER_UID);
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(
+        StorageService::START_USER_ID - 1, token, secret);
+    EXPECT_EQ(ret, E_USERID_RANGE);
+#else
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(
+        StorageService::START_USER_ID - 1, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_003 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_DecryptEl5UserKey_004
+ * @tc.desc: Verify DecryptEl5UserKey normal path with mock returning E_OK.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_DecryptEl5UserKey_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_004 start";
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    SetCallingUid(STORAGE_MANAGER_UID);
+    EXPECT_CALL(*keyManagerMock_, DecryptEl5UserKey(_, _, _)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*keyManagerMock_, NotifyUeceActivation(_, _, _)).WillOnce(Return(E_OK));
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, E_OK);
+#else
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_004 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_DecryptEl5UserKey_005
+ * @tc.desc: Verify DecryptEl5UserKey transparently passes through decrypt failure.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_DecryptEl5UserKey_005, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_005 start";
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    SetCallingUid(STORAGE_MANAGER_UID);
+    EXPECT_CALL(*keyManagerMock_, DecryptEl5UserKey(_, _, _)).WillOnce(Return(E_LOAD_KEY_BLOB_ERROR));
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, E_LOAD_KEY_BLOB_ERROR);
+#else
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_005 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_DecryptEl5UserKey_006
+ * @tc.desc: Verify DecryptEl5UserKey returns cbRet when NotifyUeceActivation fails.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_DecryptEl5UserKey_006, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_006 start";
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    SetCallingUid(STORAGE_MANAGER_UID);
+    EXPECT_CALL(*keyManagerMock_, DecryptEl5UserKey(_, _, _)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*keyManagerMock_, NotifyUeceActivation(_, _, _)).WillOnce(Return(-1));
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, -1);
+#else
+    int32_t ret = storageDaemonProviderTest_->DecryptEl5UserKey(StorageTest::USER_ID1, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_DecryptEl5UserKey_006 end";
+}
+
 } // namespace StorageDaemon
 } // namespace OHOS

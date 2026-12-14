@@ -888,6 +888,29 @@ int32_t StorageManagerProvider::UnlockUserScreen(uint32_t userId,
 #endif
 }
 
+int32_t StorageManagerProvider::DecryptEl5UserKey(uint32_t userId,
+                                                  const std::vector<uint8_t> &token,
+                                                  const std::vector<uint8_t> &secret)
+{
+#ifdef USER_CRYPTO_MANAGER
+    if (!CheckClientPermissionForCrypt(PERMISSION_STORAGE_MANAGER_CRYPT)) {
+        return E_PERMISSION_DENIED;
+    }
+    LOGD("UserId: %{public}u", userId);
+    int32_t err = CheckUserIdRange(userId);
+    if (err != E_OK) {
+        LOGE("User ID out of range");
+        return err;
+    }
+    auto& sdCommunication = StorageDaemonCommunication::GetInstance();
+    err = sdCommunication.DecryptEl5UserKey(userId, token, secret);
+    return err;
+#else
+    LOGE("DecryptEl5UserKey not supported");
+    return E_NOT_SUPPORT;
+#endif
+}
+
 int32_t StorageManagerProvider::GetLockScreenStatus(uint32_t userId, bool &lockScreenStatus)
 {
     if (!CheckClientPermissionForCrypt(PERMISSION_STORAGE_MANAGER)) {

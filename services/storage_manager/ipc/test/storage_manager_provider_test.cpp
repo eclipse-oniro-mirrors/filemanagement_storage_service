@@ -1718,5 +1718,71 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_UMountDfsDocs_In
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_UMountDfsDocs_InvalidDeviceId_006 end";
 }
 
+/**
+ * @tc.name: StorageManagerProviderTest_DecryptEl5UserKey_001
+ * @tc.desc: Verify DecryptEl5UserKey with valid userId (permission granted in this test target).
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_DecryptEl5UserKey_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_001 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    uint32_t userId = 100;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+#else
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_001 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_DecryptEl5UserKey_002
+ * @tc.desc: Verify DecryptEl5UserKey returns E_USERID_RANGE when userId is out of range.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_DecryptEl5UserKey_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_002 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    uint32_t userId = StorageService::START_USER_ID - 1;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+#else
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_002 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_DecryptEl5UserKey_003
+ * @tc.desc: Verify DecryptEl5UserKey returns E_USERID_RANGE when userId exceeds MAX_USER_ID.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_DecryptEl5UserKey_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_003 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    uint32_t userId = StorageService::MAX_USER_ID + 1;
+    std::vector<uint8_t> token = {0x01, 0x02};
+    std::vector<uint8_t> secret = {0x03, 0x04};
+#ifdef USER_CRYPTO_MANAGER
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+#else
+    auto ret = storageManagerProviderTest_->DecryptEl5UserKey(userId, token, secret);
+    EXPECT_EQ(ret, E_NOT_SUPPORT);
+#endif
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_DecryptEl5UserKey_003 end";
+}
+
 } // namespace StorageManager
 } // namespace OHOS

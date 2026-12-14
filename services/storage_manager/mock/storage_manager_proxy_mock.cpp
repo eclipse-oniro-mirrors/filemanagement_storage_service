@@ -54,6 +54,12 @@ int32_t StorageManagerProxy::SetDirEncryptionPolicyWithKeyDesc(const std::string
     return E_OK;
 }
 
+int32_t StorageManagerProxy::DecryptEl5UserKey(uint32_t userId, const std::vector<uint8_t> &token,
+                                               const std::vector<uint8_t> &secret)
+{
+    return E_OK;
+}
+
 int32_t StorageManagerProxy::EraseAllUserEncryptedKeys()
 {
     return E_OK;

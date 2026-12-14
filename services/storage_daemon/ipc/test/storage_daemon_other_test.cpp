@@ -863,6 +863,25 @@ HWTEST_F(StorageDaemonTest, StorageDaemonTest_UpgradeEl5AuthType_007, TestSize.L
     storageDaemon_->UpgradeEl5AuthType(userId_, token_, secret_);
 }
 #endif
+
+/**
+ * @tc.name: StorageDaemonTest_DecryptEl5UserKey_001
+ * @tc.desc: Verify DecryptEl5UserKey returns E_OK when KeyManager succeeds, error when fails.
+ * @tc.type: FUNC
+ */
+HWTEST_F(StorageDaemonTest, StorageDaemonTest_DecryptEl5UserKey_001, TestSize.Level1)
+{
+    ASSERT_TRUE(storageDaemon_ != nullptr);
+#ifdef USER_CRYPTO_MANAGER
+    EXPECT_CALL(*keyManagerMock_, DecryptEl5UserKey(_, _, _)).WillOnce(Return(E_OK));
+    EXPECT_EQ(storageDaemon_->DecryptEl5UserKey(userId_, token_, secret_), E_OK);
+
+    EXPECT_CALL(*keyManagerMock_, DecryptEl5UserKey(_, _, _)).WillOnce(Return(E_NON_EXIST));
+    EXPECT_EQ(storageDaemon_->DecryptEl5UserKey(userId_, token_, secret_), E_NON_EXIST);
+#else
+    EXPECT_EQ(storageDaemon_->DecryptEl5UserKey(userId_, token_, secret_), E_OK);
+#endif
+}
 } // Test
 } // STORAGE_DAEMON
 } // OHOS
