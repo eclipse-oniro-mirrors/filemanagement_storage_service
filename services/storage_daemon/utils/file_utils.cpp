@@ -1155,7 +1155,7 @@ static int32_t IsPathMountedByStatx(const std::string &path, bool &isMount)
         isMount = false;
         return E_OK;
     }
-    LOGW("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT SUCCESS <<< path is mounted");
+    LOGW("[L8:FileUtils] IsPathMountedByStatx: <<< EXIT SUCCESS <<< path=%{public}s is mounted", path.c_str());
     isMount = true;
     return E_OK;
 }
