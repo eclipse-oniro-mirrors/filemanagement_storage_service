@@ -41,6 +41,8 @@ taihe_shared_library("storage_statistics_taihe") {
   subsystem_name = "$subsystem_name"
   taihe_generated_file_path = "$taihe_generated_file_path"
 
+  branch_protector_ret = "pac_ret"
+
   sanitize = {
     integer_overflow = true
     ubsan = true
