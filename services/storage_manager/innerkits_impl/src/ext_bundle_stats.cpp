@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+#include <climits>
+
 #include "ext_bundle_stats.h"
 
 namespace OHOS {
@@ -38,6 +40,10 @@ ExtBundleStats *ExtBundleStats::Unmarshalling(Parcel &parcel)
         return nullptr;
     }
     if (!parcel.ReadString(obj->businessName_)) {
+        delete obj;
+        return nullptr;
+    }
+    if (obj->businessName_.empty() || obj->businessName_.size() > PATH_MAX) {
         delete obj;
         return nullptr;
     }

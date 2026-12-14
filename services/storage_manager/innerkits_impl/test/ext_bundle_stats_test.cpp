@@ -13,7 +13,9 @@
  * limitations under the License.
  */
 
+#include <climits>
 #include <cstdio>
+#include <string>
 #include <gtest/gtest.h>
 
 #include "ext_bundle_stats.h"
@@ -101,5 +103,53 @@ HWTEST_F(ExtBundleStatsTest, Ext_Bundle_Stats_Unmarshalling_0001, testing::ext::
     auto result = ExtBundleStats::Unmarshalling(parcel);
     EXPECT_EQ(result, nullptr);
     GTEST_LOG_(INFO) << "ExtBundleStatsTest-end Ext_Bundle_Stats_Unmarshalling_0001";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_EXT_BUNDLE_STATS_Unmarshalling_0002
+ * @tc.name: Ext_Bundle_Stats_Unmarshalling_0002
+ * @tc.desc: Test function of Unmarshalling interface with empty businessName for failed.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: SR000GGUPG
+ */
+HWTEST_F(ExtBundleStatsTest, Ext_Bundle_Stats_Unmarshalling_0002, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "ExtBundleStatsTest-begin Ext_Bundle_Stats_Unmarshalling_0002";
+    string businessName = "";
+    uint64_t businessSize = 1024;
+    bool showFlag = true;
+    Parcel parcel;
+    parcel.WriteString(businessName);
+    parcel.WriteUint64(businessSize);
+    parcel.WriteBool(showFlag);
+    auto result = ExtBundleStats::Unmarshalling(parcel);
+    EXPECT_EQ(result, nullptr);
+    GTEST_LOG_(INFO) << "ExtBundleStatsTest-end Ext_Bundle_Stats_Unmarshalling_0002";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_EXT_BUNDLE_STATS_Unmarshalling_0003
+ * @tc.name: Ext_Bundle_Stats_Unmarshalling_0003
+ * @tc.desc: Test function of Unmarshalling interface with oversize businessName for failed.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: SR000GGUPG
+ */
+HWTEST_F(ExtBundleStatsTest, Ext_Bundle_Stats_Unmarshalling_0003, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "ExtBundleStatsTest-begin Ext_Bundle_Stats_Unmarshalling_0003";
+    string businessName(PATH_MAX + 1, 'a');
+    uint64_t businessSize = 1024;
+    bool showFlag = true;
+    Parcel parcel;
+    parcel.WriteString(businessName);
+    parcel.WriteUint64(businessSize);
+    parcel.WriteBool(showFlag);
+    auto result = ExtBundleStats::Unmarshalling(parcel);
+    EXPECT_EQ(result, nullptr);
+    GTEST_LOG_(INFO) << "ExtBundleStatsTest-end Ext_Bundle_Stats_Unmarshalling_0003";
 }
 }

@@ -1470,6 +1470,36 @@ HWTEST_F(StorageManagerScanTest, STORAGE_LaunchScanWorker_00003, testing::ext::T
 }
 
 /**
+ * @tc.number: STORAGE_LaunchScanWorker_00004
+ * @tc.name: STORAGE_LaunchScanWorker_00004
+ * @tc.desc: Test LaunchScanWorker joins previous joinable scanWorkerThread_ before starting a new one.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: AR20260114725643
+ */
+HWTEST_F(StorageManagerScanTest, STORAGE_LaunchScanWorker_00004, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "STORAGE_LaunchScanWorker_00004 start";
+    auto &storageManagerScan = StorageManagerScan::GetInstance();
+    storageManagerScan.isScanRunning_ = false;
+    storageManagerScan.InitEventHandler();
+    storageManagerScan.LaunchScanWorker();
+    for (int i = 0; i < 50; ++i) {
+        if (!storageManagerScan.isScanRunning_.load()) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    EXPECT_FALSE(storageManagerScan.isScanRunning_.load());
+    storageManagerScan.LaunchScanWorker();
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    storageManagerScan.StopScan();
+    EXPECT_TRUE(true);
+    GTEST_LOG_(INFO) << "STORAGE_LaunchScanWorker_00004 end";
+}
+
+/**
  * @tc.number: STORAGE_GetRootSize_00002
  * @tc.name: STORAGE_GetRootSize_00002
  * @tc.desc: Test function of GetRootSize with concurrent access.

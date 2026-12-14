@@ -43,13 +43,15 @@ bool FileUtilFuzzTest(const uint8_t *data, size_t size)
         return false;
     }
     bool showFlag = false;
-    std::string businessName = "data";
+    std::string businessName(reinterpret_cast<const char*>(data + pos), size - pos);
     Parcel parcel;
     StorageManager::ExtBundleStats extbundlestats(businessName, businessSize, showFlag);
     extbundlestats.Marshalling(parcel);
     auto result = extbundlestats.Unmarshalling(parcel);
-    delete result;
-    result = nullptr;
+    if (result != nullptr) {
+        delete result;
+        result = nullptr;
+    }
     return true;
 }
 } // namespace OHOS
