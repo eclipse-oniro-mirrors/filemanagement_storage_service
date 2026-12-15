@@ -42,6 +42,13 @@ struct ScanResult {
     std::vector<LargeDirInfo> largeDirs;
 };
 
+struct ScanSizeSnapshot {
+    int64_t rootSize = 0;
+    int64_t systemSize = 0;
+    int64_t foundationSize = 0;
+    int64_t scanDurationMs = 0;
+};
+
 class StorageManagerScan {
 public:
     static StorageManagerScan& GetInstance()
@@ -55,6 +62,7 @@ public:
     void StopScan();
     int64_t GetRootSize();
     int64_t GetSystemSize();
+    ScanSizeSnapshot GetSizeSnapshot();
     int32_t LoadScanResultFromFile();
 
 private:
@@ -70,7 +78,7 @@ private:
     void ReportScanResult();
     void SaveAndReportScanResults(const ScanResult &scanResult);
     void ReportLargeFilesAndDirs(const std::vector<LargeFileInfo> &largeFiles,
-        const std::vector<LargeDirInfo> &largeDirs);
+        const std::vector<LargeDirInfo> &largeDirs, int64_t scanDurationMs);
     void CalculateFinalSizes(int64_t startTimeMs, const ScanResult &scanResult);
     int32_t ScanDirectories(const std::vector<std::string>& dirWhiteList, const std::vector<int32_t>& uids,
         ScanResult &result);
@@ -85,22 +93,23 @@ private:
     std::atomic<bool> stopScanFlag_{false};        // Scanning stop flag
     std::mutex scanMutex_;                          // Scanning for mutexes
     std::mutex fileMutex_;                          // File operation mutex lock
-    std::mutex calSizeMutex_;
+    std::mutex sizeMutex_;                          // Protects cross-field snapshot consistency
     std::mutex lastScanTimeMutex_;
     // EventHandler related members
     std::mutex eventMutex_;
     std::condition_variable eventCon_;
     std::thread eventThread_;
+    std::thread scanWorkerThread_;
     std::shared_ptr<AppExecFwk::EventHandler> scanEventHandler_ = nullptr;
 
     std::chrono::system_clock::time_point scanStartTime_;  // Scan start time
     std::chrono::system_clock::time_point scanEndTime_;    // Scan End Time
 
-    bool isFirstScan_{true};    // First scan flag
-    int64_t rootSize_ = 0;           // Space occupied by the root user (byte)
-    int64_t systemSize_ = 0;         // Space occupied by the system user (byte)
-    int64_t foundationSize_ = 0;         // Size of the space occupied by the foundation user (byte)
-    int64_t scanDurationMs_ = 0;     // Scanning duration (ms)
+    std::atomic<bool> isFirstScan_{true};    // First scan flag
+    std::atomic<int64_t> rootSize_{0};           // Space occupied by the root user (byte)
+    std::atomic<int64_t> systemSize_{0};         // Space occupied by the system user (byte)
+    std::atomic<int64_t> foundationSize_{0};     // Size of the space occupied by the foundation user (byte)
+    std::atomic<int64_t> scanDurationMs_{0};     // Scanning duration (ms)
     int64_t lastScanTime_ = 0;       // Last scan timestamp (ms)
 };
 

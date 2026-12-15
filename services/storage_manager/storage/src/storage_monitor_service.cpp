@@ -114,15 +114,23 @@ void StorageMonitorService::StartStorageMonitorTask()
     LOGI("StorageMonitorService, start deicve storage monitor task.");
     std::unique_lock<std::mutex> lock(eventMutex_);
     if (eventHandler_ == nullptr) {
-        eventThread_ = std::thread(&StorageMonitorService::StartEventHandler, this);
-        eventCon_.wait_for(lock, std::chrono::milliseconds(WAIT_THREAD_TIMEOUT_MS), [this] {
-            return eventHandler_ != nullptr;
-        });
+        if (eventThread_.joinable()) {
+            lock.unlock();
+            eventThread_.join();
+            lock.lock();
+        }
+        if (eventHandler_ == nullptr) {
+            eventThread_ = std::thread(&StorageMonitorService::StartEventHandler, this);
+            eventCon_.wait_for(lock, std::chrono::milliseconds(WAIT_THREAD_TIMEOUT_MS), [this] {
+                return eventHandler_ != nullptr;
+            });
+        }
     }
 
     auto executeFunc = [this] { Execute(); };
     if (eventHandler_ == nullptr) {
         LOGE("event handler is nullptr in StartStorageMonitorTask.");
+        return;
     }
     eventHandler_->PostTask(executeFunc, DEFAULT_CHECK_INTERVAL);
 

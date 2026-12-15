@@ -127,6 +127,7 @@ int32_t CjStorageStatusService::ResetProxy()
         storageManager_->AsObject()->RemoveDeathRecipient(deathRecipient_);
     }
     storageManager_ = nullptr;
+    deathRecipient_ = nullptr;
     return E_OK;
 }
 
