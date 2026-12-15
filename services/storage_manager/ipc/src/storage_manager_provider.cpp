@@ -1560,6 +1560,7 @@ int32_t StorageManagerProvider::CommonFuseMount(int32_t userId, const std::strin
     auto& sdCommunication = StorageDaemonCommunication::GetInstance();
     int32_t err = sdCommunication.CommonFuseMount(userId, path, callUid, fuseFd);
     StorageRadar::ReportFucBehavior("CommonFuseMount", userId, "CommonFuseMount End", err);
+    LOGI("StorageManagerProvider::CommonFuseMount end, ret:%{public}d", err);
     return err;
 }
 
@@ -1580,8 +1581,9 @@ int32_t StorageManagerProvider::CommonFuseUMount(int32_t userId, const std::stri
     std::string message = "CommonFuseUMount Begin, path:" + path + ",uid:" + std::to_string(callUid);
     StorageRadar::ReportFucBehavior("CommonFuseUMount", userId, message, E_OK);
     auto& sdCommunication = StorageDaemonCommunication::GetInstance();
-    err = sdCommunication.CommonFuseUMount(userId, path, callUid);
+    int32_t err = sdCommunication.CommonFuseUMount(userId, path, callUid);
     StorageRadar::ReportFucBehavior("CommonFuseUMount", userId, "CommonFuseUMount End", err);
+    LOGI("StorageManagerProvider::CommonFuseUMount end, ret:%{public}d", err);
     return err;
 }
 
