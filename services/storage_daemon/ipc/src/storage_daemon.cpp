@@ -1569,7 +1569,7 @@ int32_t StorageDaemon::UnlockUserScreen(uint32_t userId,
                                         const std::vector<uint8_t> &token,
                                         const std::vector<uint8_t> &secret)
 {
-    LOGD("[L1:StorageDaemon] UnlockUserScreen: >>> ENTER <<< userId=%{public}u, tokenEmpty=%{public}d,"
+    LOGI("[L1:StorageDaemon] UnlockUserScreen: >>> ENTER <<< userId=%{public}u, tokenEmpty=%{public}d,"
         "secretEmpty=%{public}d", userId, token.empty(), secret.empty());
 #ifdef USER_CRYPTO_MANAGER
     (void)SetPriority(); // set tid priority to 40
@@ -1595,6 +1595,7 @@ int32_t StorageDaemon::UnlockUserScreen(uint32_t userId,
                 "ret=%{public}d", userId, result);
         }
     }
+    MemoryReclaimManager::ScheduleReclaimCurrentProcess(UNLOCK_USER_SCREEN_DELAY_SECOND);
     LOGD("[L1:StorageDaemon] UnlockUserScreen: <<< EXIT SUCCESS <<< userId=%{public}u", userId);
     return ret;
 #else

@@ -16,6 +16,7 @@
 #ifndef STORAGE_DAEMON_MEMORY_RECLAIM_MANAGER_H
 #define STORAGE_DAEMON_MEMORY_RECLAIM_MANAGER_H
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 
@@ -24,6 +25,7 @@ namespace StorageDaemon {
 
 static constexpr uint32_t ACTIVE_USER_KEY_DELAY_SECOND = 90;
 static constexpr uint32_t LOCK_USER_SCREEN_DELAY_SECOND = 15;
+static constexpr uint32_t UNLOCK_USER_SCREEN_DELAY_SECOND = 15;
 
 class MemoryReclaimManager {
 public:
@@ -33,12 +35,15 @@ public:
 public:
     /**
      * @brief 延迟回收指定进程内存
-     * @param pid 目标进程ID
      * @param delaySeconds 延迟秒数
+     * @return true 调度成功；false 上一任务尚未执行完，跳过本次调度
      */
-    static void ScheduleReclaimCurrentProcess(uint32_t delaySeconds = 15);
+    static bool ScheduleReclaimCurrentProcess(uint32_t delaySeconds = 15);
 
 private:
+    // 同一时刻最多一个在途 reclaim 任务的调度标志
+    static std::atomic<bool> reclaimInFlight_;
+
     // 获取当前内核类型
     static bool IsHarmonyKernel();
 

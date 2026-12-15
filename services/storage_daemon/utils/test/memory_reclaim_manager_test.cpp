@@ -115,6 +115,29 @@ HWTEST_F(MemoryReclaimManagerTest, ExecuteReclaim_InvalidPid, TestSize.Level1)
     EXPECT_FALSE(MemoryReclaimManager::ExecuteReclaim(invalidPid));
     GTEST_LOG_(INFO) << "ExecuteReclaim_InvalidPid end";
 }
+
+/**
+ * @tc.name: MemoryReclaimManagerTest_ScheduleReclaimCurrentProcess_SkipWhenInFlight
+ * @tc.desc: Test ScheduleReclaimCurrentProcess skip branch: 上一次 reclaim 尚未执行完时，
+ *           再次调度应被跳过（返回 false），执行完成后复位标志可再次调度（返回 true）。
+ * @tc.type: FUNC
+ * @tc.require: AR000H09L6
+ */
+HWTEST_F(MemoryReclaimManagerTest, ScheduleReclaimCurrentProcess_SkipWhenInFlight, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "ScheduleReclaimCurrentProcess_SkipWhenInFlight start";
+    // 第一次调度成功，延迟足够长以保持 in-flight 状态
+    EXPECT_TRUE(MemoryReclaimManager::ScheduleReclaimCurrentProcess(2));
+    // 上一任务尚未执行完，第二次调度命中 skip 分支，返回 false
+    EXPECT_FALSE(MemoryReclaimManager::ScheduleReclaimCurrentProcess(0));
+    // 等待第一次任务执行完并复位标志
+    std::this_thread::sleep_for(std::chrono::seconds(3));
+    // 标志已复位，可再次正常调度
+    EXPECT_TRUE(MemoryReclaimManager::ScheduleReclaimCurrentProcess(0));
+    // 等待最后一次任务执行完，避免影响后续用例
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    GTEST_LOG_(INFO) << "ScheduleReclaimCurrentProcess_SkipWhenInFlight end";
+}
 } // namespace Test
 } // namespace StorageDaemon
 } // namespace OHOS
