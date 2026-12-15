@@ -263,8 +263,6 @@ private:
                                                int64_t startSector, int64_t endSector,
                                                const std::string &typeCode, std::string &verifiedPath);
     int32_t CheckUserIdRange(int32_t userId);
-    int32_t MatchFuseMountConfig(int32_t userId, const std::string &path, int32_t callUid,
-                                 MountNodeInfo &matchedConfig);
     bool IsDevPathValid(const std::string &devPath, std::string &verifiedPath);
 };
 } // namespace StorageDaemon

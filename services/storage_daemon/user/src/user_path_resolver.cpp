@@ -18,6 +18,7 @@
 #include <iostream>
 #include <fstream>
 #include <cstdlib>
+#include <climits>
 #include <sstream>
 
 #include "storage_service_errno.h"
@@ -339,6 +340,51 @@ int32_t UserPathResolver::GetHmdfsMountNodeList(int32_t userId, std::vector<Moun
 int32_t UserPathResolver::GetFuseMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList)
 {
     return GetMountNodeList(userId, {JSON_KEY_FUSE_MOUNT}, mountNodeList);
+}
+
+int32_t UserPathResolver::MatchFuseMountConfig(int32_t userId, const std::string &path,
+    int32_t callUid, MountNodeInfo &matchedConfig)
+{
+    std::vector<MountNodeInfo> configList;
+    GetFuseMountNodeList(userId, configList);
+    bool uidMatched = false;
+    for (const auto &config : configList) {
+        int32_t configUid = 0;
+        if (!ConvertStringToInt32(config.uid, configUid)) {
+            continue;
+        }
+        if (configUid != callUid) {
+            continue;
+        }
+        uidMatched = true;
+        matchedConfig = config;
+    }
+    if (!uidMatched) {
+        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: callUid=%{public}d not in whitelist", callUid);
+        return E_PERMISSION_DENIED;
+    }
+    if (matchedConfig.destPathPrefix.empty() || matchedConfig.mountOpt.empty()) {
+        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: matchedConfig is invalid");
+        return E_PARAMS_INVALID;
+    }
+    char resolvedPath[PATH_MAX] = {0};
+    if (realpath(path.c_str(), resolvedPath) == nullptr) {
+        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: realpath failed, path=%{public}s, errno=%{public}d",
+            path.c_str(), errno);
+        return E_PARAMS_INVALID;
+    }
+    std::string resolved(resolvedPath);
+    if (resolved != path) {
+        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: symlink detected, path=%{public}s, resolved=%{public}s",
+            path.c_str(), resolved.c_str());
+        return E_PARAMS_INVALID;
+    }
+    const std::string &prefix = matchedConfig.destPathPrefix;
+    if (resolved != prefix && resolved.find(prefix + "/") != 0) {
+        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: path invalid, resolved=%{public}s", resolved.c_str());
+        return E_PARAMS_INVALID;
+    }
+    return E_OK;
 }
 
 

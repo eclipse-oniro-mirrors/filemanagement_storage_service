@@ -2062,46 +2062,6 @@ int32_t StorageDaemonProvider::UMountUdmfClipFuse(int32_t userId, const std::str
     return err;
 }
 
-int32_t StorageDaemonProvider::MatchFuseMountConfig(int32_t userId, const std::string &path,
-    int32_t callUid, MountNodeInfo &matchedConfig)
-{
-    std::vector<MountNodeInfo> configList;
-    UserPathResolver::GetFuseMountNodeList(userId, configList);
-    bool uidMatched = false;
-    for (const auto &config : configList) {
-        int32_t configUid = 0;
-        if (!ConvertStringToInt32(config.uid, configUid)) {
-            continue;
-        }
-        if (configUid != callUid) {
-            continue;
-        }
-        uidMatched = true;
-        matchedConfig = config;
-    }
-    if (!uidMatched) {
-        LOGE("[L1:StorageDaemonProvider] MatchFuseMountConfig: callUid=%{public}d not in whitelist", callUid);
-        return E_PERMISSION_DENIED;
-    }
-    if (matchedConfig.destPathPrefix.empty() || matchedConfig.mountOpt.empty()) {
-        LOGE("[L1:StorageDaemonProvider] MatchFuseMountConfig: matchedConfig is invalid");
-        return E_PARAMS_INVALID;
-    }
-    char resolvedPath[PATH_MAX] = {0};
-    if (realpath(path.c_str(), resolvedPath) == nullptr) {
-        LOGE("[L1:StorageDaemonProvider] MatchFuseMountConfig: realpath failed, path=%{public}s, errno=%{public}d",
-            path.c_str(), errno);
-        return E_PARAMS_INVALID;
-    }
-    std::string resolved(resolvedPath);
-    const std::string &prefix = matchedConfig.destPathPrefix;
-    if (resolved != prefix && resolved.find(prefix + "/") != 0) {
-        LOGE("[L1:StorageDaemonProvider] MatchFuseMountConfig: path invalid, resolved=%{public}s", resolved.c_str());
-        return E_PARAMS_INVALID;
-    }
-    return E_OK;
-}
-
 int32_t StorageDaemonProvider::CommonFuseMount(int32_t userId, const std::string &path, int32_t callUid,
     int32_t &fuseFd)
 {
@@ -2122,7 +2082,7 @@ int32_t StorageDaemonProvider::CommonFuseMount(int32_t userId, const std::string
         return err;
     }
     MountNodeInfo matchedConfig;
-    err = MatchFuseMountConfig(userId, path, callUid, matchedConfig);
+    err = UserPathResolver::MatchFuseMountConfig(userId, path, callUid, matchedConfig);
     if (err != E_OK) {
         HiAudit::GetInstance().WriteEnd("CommonFuseMount", err);
         return err;
@@ -2159,7 +2119,7 @@ int32_t StorageDaemonProvider::CommonFuseUMount(int32_t userId, const std::strin
         return err;
     }
     MountNodeInfo matchedConfig;
-    err = MatchFuseMountConfig(userId, path, callUid, matchedConfig);
+    err = UserPathResolver::MatchFuseMountConfig(userId, path, callUid, matchedConfig);
     if (err != E_OK) {
         HiAudit::GetInstance().WriteEnd("CommonFuseUMount", err);
         return err;
