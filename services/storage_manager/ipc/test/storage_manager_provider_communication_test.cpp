@@ -1293,6 +1293,144 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_UMountUdmfClipFu
 }
 
 /**
+ * @tc.name: StorageManagerProviderTest_CommonFuseMount_001
+ * @tc.desc: Verify CommonFuseMount with invalid userId returns E_USERID_RANGE.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_001 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    int32_t userId = -1;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    int32_t fuseFd = -1;
+    auto ret = storageManagerProviderTest_->CommonFuseMount(userId, path, fuseFd);
+    EXPECT_EQ(ret, E_USERID_RANGE);
+    EXPECT_EQ(fuseFd, -1);
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_001 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_CommonFuseMount_002
+ * @tc.desc: Verify CommonFuseMount without permission returns E_PERMISSION_DENIED.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_002 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    g_verifyAccessToken = -1;
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    int32_t fuseFd = -1;
+    auto ret = storageManagerProviderTest_->CommonFuseMount(userId, path, fuseFd);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    g_verifyAccessToken = 0;
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_002 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_CommonFuseMount_003
+ * @tc.desc: Verify CommonFuseMount with invalid path returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_003 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "../evil";
+    int32_t fuseFd = -1;
+    auto ret = storageManagerProviderTest_->CommonFuseMount(userId, path, fuseFd);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    EXPECT_EQ(fuseFd, -1);
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_003 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_CommonFuseMount_004
+ * @tc.desc: Verify CommonFuseMount with valid params passes permission and path checks.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_004 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    OHOS::ForceCreateDirectory(path);
+    int32_t fuseFd = -1;
+    auto ret = storageManagerProviderTest_->CommonFuseMount(userId, path, fuseFd);
+    EXPECT_NE(ret, E_PERMISSION_DENIED);
+    EXPECT_NE(ret, E_USERID_RANGE);
+    EXPECT_NE(ret, E_PARAMS_INVALID);
+    OHOS::ForceRemoveDirectory(path);
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_004 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_CommonFuseUMount_001
+ * @tc.desc: Verify CommonFuseUMount with invalid userId returns E_USERID_RANGE.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_001 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    int32_t userId = -1;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    auto ret = storageManagerProviderTest_->CommonFuseUMount(userId, path);
+    EXPECT_EQ(ret, E_USERID_RANGE);
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_001 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_CommonFuseUMount_002
+ * @tc.desc: Verify CommonFuseUMount without permission returns E_PERMISSION_DENIED.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_002 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    g_verifyAccessToken = -1;
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    auto ret = storageManagerProviderTest_->CommonFuseUMount(userId, path);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    g_verifyAccessToken = 0;
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_002 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_CommonFuseUMount_003
+ * @tc.desc: Verify CommonFuseUMount with invalid path returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_003 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "../evil";
+    auto ret = storageManagerProviderTest_->CommonFuseUMount(userId, path);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_003 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_CommonFuseUMount_004
+ * @tc.desc: Verify CommonFuseUMount with valid params passes permission and path checks.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_004 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    OHOS::ForceCreateDirectory(path);
+    auto ret = storageManagerProviderTest_->CommonFuseUMount(userId, path);
+    EXPECT_NE(ret, E_PERMISSION_DENIED);
+    EXPECT_NE(ret, E_USERID_RANGE);
+    EXPECT_NE(ret, E_PARAMS_INVALID);
+    OHOS::ForceRemoveDirectory(path);
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_004 end";
+}
+
+/**
  * @tc.name: StorageManagerProviderTest_DecryptEl5UserKey_001
  * @tc.desc: Verify DecryptEl5UserKey returns E_PERMISSION_DENIED without permission.
  * @tc.type: FUNC

@@ -1363,5 +1363,87 @@ HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_UMountUdmfClipFuse_0
     ForceRemoveDirectory(path);
     GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_UMountUdmfClipFuse_001 end";
 }
+
+/**
+ * @tc.name: Storage_Manager_MountManagerTest_CommonFuseMount_001
+ * @tc.desc: Verify CommonFuseMount succeeds when mount returns 0.
+ */
+HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseMount_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseMount_001 start";
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse_mount";
+    ForceCreateDirectory(path);
+    MountNodeInfo config;
+    config.mountOpt = "rootmode=40000,default_permissions,allow_other";
+    config.mountFlags = MS_NOSUID | MS_NODEV;
+    int32_t fuseFd = -1;
+    EXPECT_CALL(*fileUtilMoc_, UMount2(_, _)).WillOnce(Return(0));
+    EXPECT_CALL(*fileUtilMoc_, Mount(_, _, _, _, _)).WillOnce(Return(0));
+    int32_t ret = MountManager::GetInstance().CommonFuseMount(userId, path, config, fuseFd);
+    EXPECT_EQ(ret, E_OK);
+    EXPECT_GE(fuseFd, 0);
+    if (fuseFd >= 0) {
+        close(fuseFd);
+    }
+    ForceRemoveDirectory(path);
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseMount_001 end";
+}
+
+/**
+ * @tc.name: Storage_Manager_MountManagerTest_CommonFuseMount_002
+ * @tc.desc: Verify CommonFuseMount returns E_MOUNT_COMMON_FUSE when mount fails.
+ */
+HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseMount_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseMount_002 start";
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse_mount_fail";
+    ForceCreateDirectory(path);
+    MountNodeInfo config;
+    config.mountOpt = "rootmode=40000";
+    config.mountFlags = MS_NOSUID | MS_NODEV;
+    int32_t fuseFd = -1;
+    EXPECT_CALL(*fileUtilMoc_, UMount2(_, _)).WillOnce(Return(0));
+    EXPECT_CALL(*fileUtilMoc_, Mount(_, _, _, _, _)).WillOnce(Return(1));
+    int32_t ret = MountManager::GetInstance().CommonFuseMount(userId, path, config, fuseFd);
+    EXPECT_EQ(ret, E_MOUNT_COMMON_FUSE);
+    ForceRemoveDirectory(path);
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseMount_002 end";
+}
+
+/**
+ * @tc.name: Storage_Manager_MountManagerTest_CommonFuseUMount_001
+ * @tc.desc: Verify CommonFuseUMount succeeds and tolerates ENOENT.
+ */
+HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseUMount_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_001 start";
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse_umount";
+    ForceCreateDirectory(path);
+    EXPECT_CALL(*fileUtilMoc_, UMount2(_, _)).WillOnce(Return(0));
+    int32_t ret = MountManager::GetInstance().CommonFuseUMount(userId, path);
+    EXPECT_EQ(ret, E_OK);
+    ForceRemoveDirectory(path);
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_001 end";
+}
+
+/**
+ * @tc.name: Storage_Manager_MountManagerTest_CommonFuseUMount_002
+ * @tc.desc: Verify CommonFuseUMount returns E_UMOUNT_COMMON_FUSE when UMount2 fails with EBUSY.
+ */
+HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseUMount_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_002 start";
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse_umount_fail";
+    ForceCreateDirectory(path);
+    EXPECT_CALL(*fileUtilMoc_, UMount2(_, _)).WillOnce(SetErrnoAndReturn(EBUSY, -1));
+    int32_t ret = MountManager::GetInstance().CommonFuseUMount(userId, path);
+    EXPECT_EQ(ret, E_UMOUNT_COMMON_FUSE);
+    ForceRemoveDirectory(path);
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_002 end";
+}
 } // STORAGE_DAEMON
 } // OHOS

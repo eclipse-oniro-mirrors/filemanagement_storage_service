@@ -47,6 +47,9 @@ public:
     virtual int32_t UMountCloudDiskFuse(int32_t userId, const std::string &path) = 0;
     virtual int32_t MountUdmfClipFuse(int32_t userId, const std::string &path, int32_t &fuseFd) = 0;
     virtual int32_t UMountUdmfClipFuse(int32_t userId, const std::string &path) = 0;
+    virtual int32_t CommonFuseMount(int32_t userId, const std::string &path,
+        const MountNodeInfo &config, int32_t &fuseFd) = 0;
+    virtual int32_t CommonFuseUMount(int32_t userId, const std::string &path) = 0;
     virtual int32_t IsFileOccupied(const std::string &path, const std::vector<std::string> &inputList,
         std::vector<std::string> &outputList, bool &isOccupy) = 0;
 public:
@@ -73,6 +76,8 @@ public:
     MOCK_METHOD(int32_t, UMountCloudDiskFuse, (int32_t, const std::string &));
     MOCK_METHOD(int32_t, MountUdmfClipFuse, (int32_t, const std::string &, int32_t &));
     MOCK_METHOD(int32_t, UMountUdmfClipFuse, (int32_t, const std::string &));
+    MOCK_METHOD(int32_t, CommonFuseMount, (int32_t, const std::string &, const MountNodeInfo &, int32_t &));
+    MOCK_METHOD(int32_t, CommonFuseUMount, (int32_t, const std::string &));
     MOCK_METHOD(int32_t, IsFileOccupied, (const std::string &, const std::vector<std::string> &,
         std::vector<std::string> &, bool &));
 };

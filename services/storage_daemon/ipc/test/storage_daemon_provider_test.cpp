@@ -3845,6 +3845,246 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_UMountUdmfClipFuse
     GTEST_LOG_(INFO) << "StorageDaemonProviderTest_UMountUdmfClipFuse_005 end";
 }
 
+static const char *FUSE_MOUNT_CONFIG_PATH = "/etc/storage_daemon/storage_mount_info.json";
+
+static void CreateFuseMountTestConfig()
+{
+    system("mkdir -p /etc/storage_daemon");
+    std::ofstream file(FUSE_MOUNT_CONFIG_PATH);
+    file << R"({"fuse-mount":[{"uid":"123","dest-path-prefix":"/mnt/data/<userId>/fuse/anco_fuse","mount-opt":"rootmode=40000","mount-flags":["nosuid","nodev"]}]})";
+    file.close();
+}
+
+static void RemoveFuseMountTestConfig()
+{
+    remove(FUSE_MOUNT_CONFIG_PATH);
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseMount_001
+ * @tc.desc: Verify CommonFuseMount with wrong appUid returns E_PERMISSION_DENIED.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_001 start";
+    SetCallingUid(999);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    int32_t callUid = 123;
+    int32_t fuseFd = 0;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_001 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseMount_002
+ * @tc.desc: Verify CommonFuseMount with invalid userId returns E_USERID_RANGE.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_002 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = -1;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    int32_t callUid = 123;
+    int32_t fuseFd = 0;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_EQ(ret, E_USERID_RANGE);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_002 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseMount_003
+ * @tc.desc: Verify CommonFuseMount succeeds with whitelist uid and valid path.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_003 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    CreateFuseMountTestConfig();
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    OHOS::ForceCreateDirectory(path);
+    int32_t callUid = 123;
+    int32_t fuseFd = 0;
+    EXPECT_CALL(*mountManagerMoc_, CommonFuseMount(_, _, _, _)).WillOnce(Return(E_OK));
+    int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_EQ(ret, E_OK);
+    OHOS::ForceRemoveDirectory(path);
+    RemoveFuseMountTestConfig();
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_003 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseMount_004
+ * @tc.desc: Verify CommonFuseMount with non-whitelist callUid returns E_PERMISSION_DENIED.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_004 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    CreateFuseMountTestConfig();
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    OHOS::ForceCreateDirectory(path);
+    int32_t callUid = 999;
+    int32_t fuseFd = 0;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    OHOS::ForceRemoveDirectory(path);
+    RemoveFuseMountTestConfig();
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_004 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseMount_005
+ * @tc.desc: Verify CommonFuseMount with path prefix mismatch returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_005, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_005 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    CreateFuseMountTestConfig();
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/other_fuse";
+    OHOS::ForceCreateDirectory(path);
+    int32_t callUid = 123;
+    int32_t fuseFd = 0;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    OHOS::ForceRemoveDirectory(path);
+    RemoveFuseMountTestConfig();
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_005 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseMount_006
+ * @tc.desc: Verify CommonFuseMount when MountManager fails returns E_MOUNT_COMMON_FUSE.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_006, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_006 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    CreateFuseMountTestConfig();
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    OHOS::ForceCreateDirectory(path);
+    int32_t callUid = 123;
+    int32_t fuseFd = 0;
+    EXPECT_CALL(*mountManagerMoc_, CommonFuseMount(_, _, _, _)).WillOnce(Return(E_MOUNT_COMMON_FUSE));
+    int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_EQ(ret, E_MOUNT_COMMON_FUSE);
+    OHOS::ForceRemoveDirectory(path);
+    RemoveFuseMountTestConfig();
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_006 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseUMount_001
+ * @tc.desc: Verify CommonFuseUMount with wrong appUid returns E_PERMISSION_DENIED.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_001 start";
+    SetCallingUid(999);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    int32_t callUid = 123;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_001 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseUMount_002
+ * @tc.desc: Verify CommonFuseUMount with invalid userId returns E_USERID_RANGE.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_002 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = -1;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    int32_t callUid = 123;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
+    EXPECT_EQ(ret, E_USERID_RANGE);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_002 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseUMount_003
+ * @tc.desc: Verify CommonFuseUMount succeeds with whitelist uid and valid path.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_003 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    CreateFuseMountTestConfig();
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    OHOS::ForceCreateDirectory(path);
+    int32_t callUid = 123;
+    EXPECT_CALL(*mountManagerMoc_, CommonFuseUMount(_, _)).WillOnce(Return(E_OK));
+    int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
+    EXPECT_EQ(ret, E_OK);
+    OHOS::ForceRemoveDirectory(path);
+    RemoveFuseMountTestConfig();
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_003 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseUMount_004
+ * @tc.desc: Verify CommonFuseUMount when MountManager fails returns E_UMOUNT_COMMON_FUSE.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_004 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    CreateFuseMountTestConfig();
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    OHOS::ForceCreateDirectory(path);
+    int32_t callUid = 123;
+    EXPECT_CALL(*mountManagerMoc_, CommonFuseUMount(_, _)).WillOnce(Return(E_UMOUNT_COMMON_FUSE));
+    int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
+    EXPECT_EQ(ret, E_UMOUNT_COMMON_FUSE);
+    OHOS::ForceRemoveDirectory(path);
+    RemoveFuseMountTestConfig();
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_004 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseUMount_005
+ * @tc.desc: Verify CommonFuseUMount with path prefix mismatch returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_005, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_005 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    CreateFuseMountTestConfig();
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/other_fuse";
+    OHOS::ForceCreateDirectory(path);
+    int32_t callUid = 123;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    OHOS::ForceRemoveDirectory(path);
+    RemoveFuseMountTestConfig();
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_005 end";
+}
+
 #ifdef DISK_MANAGER
 /**
  * @tc.name: StorageDaemonProviderTest_GetDiskPowerCycleCount_001
