@@ -2076,13 +2076,12 @@ int32_t StorageDaemonProvider::CommonFuseMount(int32_t userId, const std::string
         HiAudit::GetInstance().WriteEnd("CommonFuseMount", E_PERMISSION_DENIED);
         return E_PERMISSION_DENIED;
     }
-    int32_t err = CheckUserIdRange(userId);
-    if (err != E_OK) {
-        HiAudit::GetInstance().WriteEnd("CommonFuseMount", err);
-        return err;
+    if (CheckUserIdRange(userId) != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseMount", E_USERID_RANGE);
+        return E_USERID_RANGE;
     }
     MountNodeInfo matchedConfig;
-    err = UserPathResolver::MatchFuseMountConfig(userId, path, callUid, matchedConfig);
+    int32_t err = UserPathResolver::MatchFuseMountConfig(userId, path, callUid, matchedConfig);
     if (err != E_OK) {
         HiAudit::GetInstance().WriteEnd("CommonFuseMount", err);
         return err;
@@ -2113,13 +2112,12 @@ int32_t StorageDaemonProvider::CommonFuseUMount(int32_t userId, const std::strin
         HiAudit::GetInstance().WriteEnd("CommonFuseUMount", E_PERMISSION_DENIED);
         return E_PERMISSION_DENIED;
     }
-    int32_t err = CheckUserIdRange(userId);
-    if (err != E_OK) {
-        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", err);
-        return err;
+    if (CheckUserIdRange(userId) != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", E_USERID_RANGE);
+        return E_USERID_RANGE;
     }
     MountNodeInfo matchedConfig;
-    err = UserPathResolver::MatchFuseMountConfig(userId, path, callUid, matchedConfig);
+    int32_t err = UserPathResolver::MatchFuseMountConfig(userId, path, callUid, matchedConfig);
     if (err != E_OK) {
         HiAudit::GetInstance().WriteEnd("CommonFuseUMount", err);
         return err;
