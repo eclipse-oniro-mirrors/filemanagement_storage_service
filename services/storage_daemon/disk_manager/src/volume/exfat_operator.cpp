@@ -151,7 +151,11 @@ int32_t ExfatOperator::Repair(const std::string& devPath)
 
     std::vector<std::string> cmd = {
         "fsck.exfat",
+#ifdef CDC_STORAGE
+        "-y",
+#else
         "-p",
+#endif
         devPath
     };
 
