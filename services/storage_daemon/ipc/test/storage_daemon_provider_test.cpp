@@ -54,9 +54,9 @@ pid_t OHOS::IPCSkeleton::GetCallingAppUid()
     return g_testCallingAppUid;
 }
 
-// 覆盖 GetCallingUid：GetDiskPowerCycleCount/GetDiskPowerOnHours/GetBurnFileList �?
-// uid 门（uid != DISK_MANAGER_UID -> E_PERMISSION_DENIED）经 SetCallingUid 受控�?
-// 宿主与设备行为一致（原实现走真实 uid，SMART 类用例在两环境均被门拦截）�?
+// 覆盖 GetCallingUid：GetDiskPowerCycleCount/GetDiskPowerOnHours/GetBurnFileList 的
+// uid 门（uid != DISK_MANAGER_UID -> E_PERMISSION_DENIED）经 SetCallingUid 受控，
+// 宿主与设备行为一致（原实现走真实 uid，SMART 类用例在两环境均被门拦截）。
 pid_t OHOS::IPCSkeleton::GetCallingUid()
 {
     return g_testCallingAppUid;
@@ -3583,7 +3583,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_OpticalCreateIsoIm
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_001
- * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path exists �?E_OK (Check1 A=true + Check3 A=true)
+ * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path exists → E_OK (Check1 A=true + Check3 A=true)
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_001, TestSize.Level0)
 {
@@ -3593,7 +3593,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_002
- * @tc.desc: ValidateMountPath with PC_ENC prefix, path exists �?E_OK (Check1 A=false,B=true + Check3 A=false,B=true)
+ * @tc.desc: ValidateMountPath with PC_ENC prefix, path exists → E_OK (Check1 A=false,B=true + Check3 A=false,B=true)
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_002, TestSize.Level0)
 {
@@ -3604,7 +3604,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_003
- * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path not exist �?E_PARAMS_INVALID
+ * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path not exist → E_PARAMS_INVALID
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_003, TestSize.Level0)
 {
@@ -3615,7 +3615,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_004
- * @tc.desc: ValidateMountPath with PC_ENC prefix, path not exist �?E_OK
+ * @tc.desc: ValidateMountPath with PC_ENC prefix, path not exist → E_OK
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_004, TestSize.Level0)
 {
@@ -3626,7 +3626,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_005
- * @tc.desc: ValidateMountPath with invalid prefix �?E_PARAMS_INVALID (Check1 A=false,B=false)
+ * @tc.desc: ValidateMountPath with invalid prefix → E_PARAMS_INVALID (Check1 A=false,B=false)
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_005, TestSize.Level0)
 {
@@ -3636,7 +3636,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_006
- * @tc.desc: ValidateMountPath with empty string �?E_PARAMS_INVALID
+ * @tc.desc: ValidateMountPath with empty string → E_PARAMS_INVALID
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_006, TestSize.Level0)
 {
