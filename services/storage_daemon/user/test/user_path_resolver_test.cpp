@@ -19,6 +19,7 @@
 #include <fstream>
 #include <memory>
 #include <cstdlib>
+#include <unistd.h>
 #include <gtest/gtest.h>
 
 #include "storage_service_errno.h"
@@ -522,6 +523,78 @@ HWTEST_F(UserPathResolverTest, UserPathResolverTest_GetAppDataMountStartupNodeLi
     EXPECT_EQ(UserPathResolver::GetAppDataMountStartupNodeList(userId_, mountNodeList), E_OK);
 }
 
+/**
+ * @tc.name: UserPathResolverTest_MatchFuseMountConfig_001
+ * @tc.desc: Verify MatchFuseMountConfig returns E_OK when callUid matches and path is valid.
+ */
+HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_001 start";
+    std::string path = "/mnt/data/" + std::to_string(userId_) + "/fuse/anco_fuse";
+    MountNodeInfo matchedConfig;
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, 123, matchedConfig);
+    EXPECT_EQ(ret, E_OK);
+    EXPECT_EQ(matchedConfig.uid, "123");
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_001 end";
+}
+
+/**
+ * @tc.name: UserPathResolverTest_MatchFuseMountConfig_002
+ * @tc.desc: Verify MatchFuseMountConfig returns E_PERMISSION_DENIED when callUid not in whitelist.
+ */
+HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_002 start";
+    std::string path = "/mnt/data/" + std::to_string(userId_) + "/fuse/anco_fuse";
+    MountNodeInfo matchedConfig;
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, -1, matchedConfig);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_002 end";
+}
+
+/**
+ * @tc.name: UserPathResolverTest_MatchFuseMountConfig_003
+ * @tc.desc: Verify MatchFuseMountConfig returns E_PARAMS_INVALID when path does not exist.
+ */
+HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_003 start";
+    std::string path = "/mnt/data/" + std::to_string(userId_) + "/other_fuse";
+    MountNodeInfo matchedConfig;
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, 123, matchedConfig);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_003 end";
+}
+
+/**
+ * @tc.name: UserPathResolverTest_MatchFuseMountConfig_004
+ * @tc.desc: Verify MatchFuseMountConfig returns E_OK when path is subdirectory of dest-path-prefix.
+ */
+HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_004 start";
+    std::string path = "/mnt/data/" + std::to_string(userId_) + "/fuse/anco_fuse/sub";
+    MountNodeInfo matchedConfig;
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, 123, matchedConfig);
+    EXPECT_EQ(ret, E_OK);
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_004 end";
+}
+
+/**
+ * @tc.name: UserPathResolverTest_MatchFuseMountConfig_005
+ * @tc.desc: Verify MatchFuseMountConfig returns E_PARAMS_INVALID when path prefix mismatch.
+ */
+HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_005, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_005 start";
+    std::string path = "/mnt/data/" + std::to_string(userId_) + "/other_fuse";
+    ForceCreateDirectory(path);
+    MountNodeInfo matchedConfig;
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, 123, matchedConfig);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    ForceRemoveDirectory(path);
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_005 end";
+}
 } // Test
 } // STORAGE_DAEMON
 } // OHOS

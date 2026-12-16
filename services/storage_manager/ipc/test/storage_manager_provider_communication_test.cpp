@@ -1354,13 +1354,11 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_
     ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
     int32_t userId = 100;
     std::string path = "/mnt/data/100/fuse/anco_fuse";
-    OHOS::ForceCreateDirectory(path);
     int32_t fuseFd = -1;
     auto ret = storageManagerProviderTest_->CommonFuseMount(userId, path, fuseFd);
     EXPECT_NE(ret, E_PERMISSION_DENIED);
     EXPECT_NE(ret, E_USERID_RANGE);
     EXPECT_NE(ret, E_PARAMS_INVALID);
-    OHOS::ForceRemoveDirectory(path);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_004 end";
 }
 
@@ -1421,12 +1419,10 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount
     ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
     int32_t userId = 100;
     std::string path = "/mnt/data/100/fuse/anco_fuse";
-    OHOS::ForceCreateDirectory(path);
     auto ret = storageManagerProviderTest_->CommonFuseUMount(userId, path);
     EXPECT_NE(ret, E_PERMISSION_DENIED);
     EXPECT_NE(ret, E_USERID_RANGE);
     EXPECT_NE(ret, E_PARAMS_INVALID);
-    OHOS::ForceRemoveDirectory(path);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_004 end";
 }
 
