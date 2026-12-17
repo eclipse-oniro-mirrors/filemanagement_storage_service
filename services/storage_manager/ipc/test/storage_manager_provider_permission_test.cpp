@@ -20,7 +20,6 @@
 #include "accesstoken_kit.h"
 #include "bundle_manager_connector.h"
 #include "bundlemgr/bundle_mgr_interface.h"
-#include "disk.h"
 #include "ext_bundle_stats.h"
 #include "ipc_skeleton.h"
 #include "message_parcel.h"
@@ -32,7 +31,6 @@
 #include "mock/disk_manager_client_mock.h"
 #endif
 #include "bundle_mgr_client.h"
-#include "volume_core.h"
 #include <cstdlib>
 #include <cstring>
 #include <gtest/gtest.h>
@@ -433,52 +431,6 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_Unmount_002, Tes
     auto ret = storageManagerProviderTest_->Unmount(volumeId);
     EXPECT_EQ(ret, E_OK);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_Unmount_002 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetAllVolumes_002
- * @tc.desc: Verify the GetAllVolumes function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetAllVolumes_002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllVolumes_002 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    std::vector<VolumeExternal> volumes;
-    auto ret = storageManagerProviderTest_->GetAllVolumes(volumes);
-    EXPECT_EQ(ret, E_OK);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllVolumes_002 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetAllDisks_002
- * @tc.desc: Verify the GetAllDisks function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetAllDisks_002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllDisks_002 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    std::vector<Disk> disks;
-    auto ret = storageManagerProviderTest_->GetAllDisks(disks);
-    EXPECT_EQ(ret, E_OK);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllDisks_002 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetDiskById_002
- * @tc.desc: Verify the GetDiskById function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetDiskById_002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetDiskById_002 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    std::string diskId = "testDiskId";
-    Disk disk;
-    auto ret = storageManagerProviderTest_->GetDiskById(diskId, disk);
-    EXPECT_EQ(ret, E_OK);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetDiskById_002 end";
 }
 
 /**

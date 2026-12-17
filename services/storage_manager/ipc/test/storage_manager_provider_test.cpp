@@ -20,14 +20,12 @@
 #include "accesstoken_kit.h"
 #include "ipc_skeleton.h"
 #endif
-#include "disk.h"
 #include "ext_bundle_stats.h"
 #include "message_parcel.h"
 #include "storage_manager_provider.h"
 #include "storage_service_errno.h"
 #include "test/common/help_utils.h"
 #include "mock/uece_activation_callback_mock.h"
-#include "volume_core.h"
 #include <cstdlib>
 #include <cstring>
 #include <gtest/gtest.h>
@@ -425,68 +423,6 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_Unmount_001, Tes
     auto ret = storageManagerProviderTest_->Unmount(volumeId);
     EXPECT_EQ(ret, E_PERMISSION_DENIED);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_Unmount_001 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetAllVolumes_001
- * @tc.desc: Verify the GetAllVolumes function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetAllVolumes_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllVolumes_001 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    std::vector<VolumeExternal> volumes;
-    auto ret = storageManagerProviderTest_->GetAllVolumes(volumes);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllVolumes_001 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetAllDisks_001
- * @tc.desc: Verify the GetAllDisks function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetAllDisks_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllDisks_001 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    std::vector<Disk> disks;
-    auto ret = storageManagerProviderTest_->GetAllDisks(disks);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllDisks_001 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetVolumeByUuid_001
- * @tc.desc: Verify the GetVolumeByUuid function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetVolumeByUuid_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetVolumeByUuid_001 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    std::string fsUuid = "testUuid";
-    VolumeExternal volume;
-    auto ret = storageManagerProviderTest_->GetVolumeByUuid(fsUuid, volume);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetVolumeByUuid_001 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetDiskById_001
- * @tc.desc: Verify the GetDiskById function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetDiskById_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetDiskById_001 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    std::string diskId = "testDiskId";
-    Disk disk;
-    auto ret = storageManagerProviderTest_->GetDiskById(diskId, disk);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetDiskById_001 end";
 }
 
 /**

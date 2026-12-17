@@ -21,7 +21,6 @@
 #include "bundle_manager_connector.h"
 #include "bundle_mgr_client.h"
 #include "bundlemgr/bundle_mgr_interface.h"
-#include "disk.h"
 #include "ext_bundle_stats.h"
 #include "ipc_skeleton.h"
 #include "message_parcel.h"
@@ -33,7 +32,6 @@
 #include "storage_manager_provider.h"
 #include "storage_service_errno.h"
 #include "test/common/help_utils.h"
-#include "volume_core.h"
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
