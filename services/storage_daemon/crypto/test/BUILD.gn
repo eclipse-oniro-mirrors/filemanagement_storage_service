@@ -89,6 +89,7 @@ ohos_moduletest("CryptoSubTest") {
 
   if (storage_service_el5_filekey_manager) {
     defines += [ "EL5_FILEKEY_MANAGER" ]
+    external_deps += [ "access_token:el5_filekey_manager_sdk" ]
   }
 }
 

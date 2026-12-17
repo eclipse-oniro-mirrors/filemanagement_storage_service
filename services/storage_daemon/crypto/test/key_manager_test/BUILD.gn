@@ -100,6 +100,7 @@ ohos_unittest("KeyManagerTest") {
 
   if (storage_service_el5_filekey_manager) {
     defines += [ "EL5_FILEKEY_MANAGER" ]
+    external_deps += [ "access_token:el5_filekey_manager_sdk" ]
   }
 }
 
@@ -184,6 +185,7 @@ ohos_unittest("KeyManagerSupTest") {
 
   if (storage_service_el5_filekey_manager) {
     defines += [ "EL5_FILEKEY_MANAGER" ]
+    external_deps += [ "access_token:el5_filekey_manager_sdk" ]
   }
 
   if (enable_huks_hdi) {
@@ -728,6 +730,7 @@ ohos_unittest("KeyManagerConcurrentTest") {
 
   if (storage_service_el5_filekey_manager) {
     defines += [ "EL5_FILEKEY_MANAGER" ]
+    external_deps += [ "access_token:el5_filekey_manager_sdk" ]
   }
 }
 
