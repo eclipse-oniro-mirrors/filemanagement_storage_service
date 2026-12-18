@@ -129,9 +129,6 @@
               "bundle_stats.h",
               "ext_bundle_stats.h",
               "storage_stats.h",
-              "disk.h",
-              "volume_core.h",
-              "volume_external.h",
               "storage_service_errno.h",
               "storage_service_constants.h"
             ],

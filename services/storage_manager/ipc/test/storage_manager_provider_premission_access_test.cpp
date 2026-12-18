@@ -17,7 +17,6 @@
 #include <system_ability_definition.h>
 
 #include "accesstoken_kit.h"
-#include "disk.h"
 #include "message_parcel.h"
 #include "mock/uece_activation_callback_mock.h"
 #ifdef DISK_MANAGER
@@ -27,7 +26,6 @@
 #include "storage_service_constants.h"
 #include "storage_service_errno.h"
 #include "test/common/help_utils.h"
-#include "volume_core.h"
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -295,35 +293,6 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_Unmount_003, Tes
     auto ret = storageManagerProviderTest_->Unmount(volumeId);
     EXPECT_EQ(ret, E_OK);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_Unmount_003 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetAllDisks_003
- * @tc.desc: Verify the GetAllDisks function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetAllDisks_003, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllDisks_003 start";
-    std::vector<Disk> disks;
-    auto ret = storageManagerProviderTest_->GetAllDisks(disks);
-    EXPECT_EQ(ret, E_OK);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetAllDisks_003 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetDiskById_003
- * @tc.desc: Verify the GetDiskById function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetDiskById_003, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetDiskById_003 start";
-    std::string diskId = "testDiskId";
-    Disk disk;
-    auto ret = storageManagerProviderTest_->GetDiskById(diskId, disk);
-    EXPECT_EQ(ret, E_OK);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetDiskById_003 end";
 }
 
 /**

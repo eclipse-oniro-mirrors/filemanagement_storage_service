@@ -195,7 +195,6 @@ group("storage_service_fuzztest") {
     ":storage_daemon_provider_stub__fuzztest",
     ":storage_manager_provider_fuzztest",
     "bundlestats_fuzzer:fuzztest",
-    "disk_fuzzer:fuzztest",
     "diskutilsblockdevice_fuzzer:fuzztest",
     "diskutilsburnoptions_fuzzer:fuzztest",
     "diskutilscapacity_fuzzer:fuzztest",
@@ -223,8 +222,6 @@ group("storage_service_fuzztest") {
     "stringutils_fuzzer:fuzztest",
     "sysparamdynamic_fuzzer:fuzztest",
     "sysparamstatic_fuzzer:fuzztest",
-    "volumecore_fuzzer:fuzztest",
-    "volumeexternal_fuzzer:fuzztest",
   ]
   if (support_open_source_libmtp) {
     deps += [
