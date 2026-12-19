@@ -39,9 +39,6 @@ bool DiskUtilsVolumeFuzzTest(const uint8_t *data, size_t size)
     DiskUtils::GetVolumeOpProcess(volId, progressPct);
 
     std::string devPath = fdp.ConsumeRandomLengthString(MAX_STR_LEN);
-    int32_t verifyType = fdp.ConsumeIntegral<int32_t>();
-    DiskUtils::VerifyBurnData(devPath, verifyType);
-
     int cmdFd = fdp.ConsumeIntegral<int32_t>();
     std::string discType = fdp.ConsumeRandomLengthString(MAX_STR_LEN);
     DiskUtils::GetDiscCapacity(cmdFd, discType);

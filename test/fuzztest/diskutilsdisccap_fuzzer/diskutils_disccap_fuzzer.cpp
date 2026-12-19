@@ -56,9 +56,6 @@ bool DiskUtilsDiscCapFuzzTest(const uint8_t *data, size_t size)
     int64_t capTotal = 0;
     int64_t capFree = 0;
     DiskUtils::GetCapacity(devPath, capTotal, capFree);
-
-    int32_t verifyType = fdp.ConsumeIntegral<int32_t>();
-    DiskUtils::VerifyBurnData(devPath, verifyType);
     return true;
 }
 } // namespace OHOS

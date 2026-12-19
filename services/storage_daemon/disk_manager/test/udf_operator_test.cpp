@@ -355,6 +355,27 @@ HWTEST_F(UdfOperatorTest, UdfOperator_DoCDBurn_NoSpaceLeftOnDisk, TestSize.Level
     EXPECT_EQ(op.DoCDBurn("/dev/sr0", opts, true, ""), E_BURN_NOSPC);
 }
 
+HWTEST_F(UdfOperatorTest, UdfOperator_Burn_BurnPathDash, TestSize.Level1)
+{
+    UdfOperator op;
+    BurnOptions opts;
+    opts.burnPath = "-evil";
+    opts.burnSpeed = "1";
+    EXPECT_EQ(op.Burn("/dev/sr0", opts), E_ERR);
+}
+
+HWTEST_F(UdfOperatorTest, UdfOperator_DoDVDBurn_BurnPathEmpty, TestSize.Level1)
+{
+    UdfOperator op;
+    BurnOptions opts;
+    opts.burnPath = "";
+    opts.diskName = "MYDISC";
+    opts.burnSpeed = "1";
+    EXPECT_CALL(*diskUtilMoc_, CleanTempDirectory()).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, ForkExec(_, _, _)).WillOnce(Return(E_ERR));
+    EXPECT_EQ(op.DoDVDBurn("/dev/sr0", opts, true), E_ERR);
+}
+
 HWTEST_F(UdfOperatorTest, UdfOperator_DoDVDBurn_NotIsoImageDiskEmpty, TestSize.Level1)
 {
     UdfOperator op;

@@ -233,14 +233,6 @@ int32_t DiskManagerLibLoader::GetVolumeOpProcess(const std::string &volId, int32
     return api_->GetVolumeOpProcess(volId, progressPct);
 }
 
-int32_t DiskManagerLibLoader::VerifyBurnData(const std::string &devPath, int32_t verifyType)
-{
-    if (!EnsureLoaded()) {
-        return E_NOT_SUPPORT;
-    }
-    return api_->VerifyBurnData(devPath, verifyType);
-}
-
 int32_t DiskManagerLibLoader::GetCapacity(const std::string &devPath, int64_t &totalSize, int64_t &freeSize)
 {
     if (!EnsureLoaded()) {

@@ -504,11 +504,6 @@ int32_t StorageDaemonProxy::GetVolumeOpProcess(const std::string &devPath, int32
     return E_OK;
 }
 
-int32_t StorageDaemonProxy::VerifyBurnData(const std::string &devPath, int32_t verifyType)
-{
-    return E_OK;
-}
-
 int32_t StorageDaemonProxy::GetCapacity(const std::string& devPath, int64_t &totalSize, int64_t &freeSize)
 {
     return E_OK;

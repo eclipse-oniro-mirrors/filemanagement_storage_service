@@ -924,12 +924,12 @@ HWTEST_F(ExtOperatorTest, Ext4Operator_Format_EmptyDevPath, TestSize.Level1)
     EXPECT_EQ(op.Format("", "/dev/disk", "gpt", 1), E_PARAMS_INVALID);
 }
 
-HWTEST_F(ExtOperatorTest, IsoOperator_DoDVDBurn_BurnPathStartsWithDash, TestSize.Level1)
+HWTEST_F(ExtOperatorTest, IsoOperator_Burn_BurnPathStartsWithDash, TestSize.Level1)
 {
     IsoOperator op;
     BurnOptions options;
     options.burnPath = "-evil";
-    EXPECT_EQ(op.DoDVDBurn("/dev/block/sr0", options, true), E_ERR);
+    EXPECT_EQ(op.Burn("/dev/block/sr0", options), E_ERR);
 }
 
 HWTEST_F(ExtOperatorTest, IsoOperator_ExtractIsoFiles_IsFilePathInvalidIsoPath, TestSize.Level1)
@@ -1111,6 +1111,24 @@ HWTEST_F(ExtOperatorTest, UdfOperator_ExtractIsoFiles_ProcessMergedLineFailed, T
             return E_OK;
         }));
     EXPECT_EQ(op.ExtractIsoFiles("/dev/block/sr0", "/data/local/tmp"), E_OK);
+}
+
+HWTEST_F(ExtOperatorTest, UdfOperator_Burn_BurnPathStartsWithDash, TestSize.Level1)
+{
+    UdfOperator op;
+    BurnOptions options;
+    options.burnPath = "-evil";
+    EXPECT_EQ(op.Burn("/dev/block/sr0", options), E_ERR);
+}
+
+HWTEST_F(ExtOperatorTest, UdfOperator_DoDVDBurn_BurnPathEmpty, TestSize.Level1)
+{
+    UdfOperator op;
+    BurnOptions options;
+    options.burnPath = "";
+    options.diskName = "testdisk";
+    EXPECT_CALL(*fileUtilMoc_, ForkExec(_, _, _)).WillRepeatedly(Return(E_ERR));
+    EXPECT_EQ(op.DoDVDBurn("/dev/block/sr0", options, true), E_ERR);
 }
 
 HWTEST_F(ExtOperatorTest, UdfOperator_DoDVDBurn_NotIsoImageDiskEmpty, TestSize.Level1)

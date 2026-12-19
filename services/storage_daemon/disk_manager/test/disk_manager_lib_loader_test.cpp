@@ -150,12 +150,6 @@ int32_t StubGetVolumeOpProcess(const std::string &, int32_t &progressPct)
     return g_stubRet;
 }
 
-int32_t StubVerifyBurnData(const std::string &, int32_t)
-{
-    g_lastApiCall = "VerifyBurnData";
-    return g_stubRet;
-}
-
 int32_t StubGetCapacity(const std::string &, int64_t &totalSize, int64_t &freeSize)
 {
     g_lastApiCall = "GetCapacity";
@@ -289,7 +283,6 @@ extern "C" const OHOS::StorageDaemon::DiskMgrApi *DiskMgrGetApi(void)
         StubParseBurnOptions,
         StubValidateBurnOptions,
         StubGetVolumeOpProcess,
-        StubVerifyBurnData,
         StubGetCapacity,
         StubGetDiskPowerCycleCount,
         StubGetDiskPowerOnHours,
@@ -465,7 +458,6 @@ HWTEST_F(DiskManagerLibLoaderTest, AllWrappers_NotLoaded_ReturnNotSupport, TestS
     EXPECT_EQ(loader.ParseBurnOptions("opt", opts), OHOS::E_NOT_SUPPORT);
     EXPECT_EQ(loader.ValidateBurnOptions(opts), OHOS::E_NOT_SUPPORT);
     EXPECT_EQ(loader.GetVolumeOpProcess("vol-1", progressPct), OHOS::E_NOT_SUPPORT);
-    EXPECT_EQ(loader.VerifyBurnData("/dev/sr0", 1), OHOS::E_NOT_SUPPORT);
     EXPECT_EQ(loader.GetCapacity("/dev/sr0", totalSize, freeSize), OHOS::E_NOT_SUPPORT);
     EXPECT_EQ(loader.GetDiskPowerCycleCount("sda"), 0U);
     EXPECT_EQ(loader.GetDiskPowerOnHours("sda"), 0U);
@@ -633,8 +625,6 @@ HWTEST_F(DiskManagerLibLoaderTest, AllWrappers_DispatchToApiTable, TestSize.Leve
     EXPECT_EQ(loader.GetVolumeOpProcess("vol-1", progressPct), SENTRY_I32);
     EXPECT_STREQ(g_lastApiCall, "GetVolumeOpProcess");
     EXPECT_EQ(progressPct, 50);
-    EXPECT_EQ(loader.VerifyBurnData("/dev/sr0", 1), SENTRY_I32);
-    EXPECT_STREQ(g_lastApiCall, "VerifyBurnData");
     EXPECT_EQ(loader.GetCapacity("/dev/sr0", totalSize, freeSize), SENTRY_I32);
     EXPECT_STREQ(g_lastApiCall, "GetCapacity");
     EXPECT_EQ(totalSize, 111);
