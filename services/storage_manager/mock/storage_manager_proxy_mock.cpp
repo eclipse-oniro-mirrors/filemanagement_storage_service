@@ -145,16 +145,6 @@ int32_t StorageManagerProxy::SetRecoverKey(const std::vector<uint8_t> &key, bool
     return E_OK;
 }
 
-int32_t StorageManagerProxy::GetFreeSizeOfVolume(const std::string& volumeUuid, int64_t &freeSize)
-{
-    return E_OK;
-}
-
-int32_t StorageManagerProxy::GetTotalSizeOfVolume(const std::string& volumeUuid, int64_t &totalSize)
-{
-    return E_OK;
-}
-
 int32_t StorageManagerProxy::GetBundleStats(const std::string& pkgName, BundleStats &bundleStats,
     int32_t appIndex, uint32_t statFlag)
 {

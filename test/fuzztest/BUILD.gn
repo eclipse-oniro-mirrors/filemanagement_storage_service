@@ -54,8 +54,6 @@ group("storage_manager_provider_fuzztest") {
     "storagemanagerprovidergettotalinodes_fuzzer:fuzztest",
     "storagemanagerprovidergetfreeinodes_fuzzer:fuzztest",
     "storagemanagerprovidergetcurrentbundleinodes_fuzzer:fuzztest",
-    "storagemanagerprovidergetfreesizeofvolume_fuzzer:fuzztest",
-    "storagemanagerprovidergettotalsizeofvolume_fuzzer:fuzztest",
     "storagemanagerproviderumountdissharefilevector_fuzzer:fuzztest",
     "storagemanagerprovidermountdlpfuse_fuzzer:fuzztest",
     "storagemanagerproviderumountdlpfuse_fuzzer:fuzztest",

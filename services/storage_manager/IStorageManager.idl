@@ -24,8 +24,6 @@ interface OHOS.StorageManager.IStorageManager {
     [ipccode 3] void PrepareStartUser([in] int userId);
     [ipccode 4] void StopUser([in] int userId);
     [ipccode 5] void CompleteAddUser([in]  int userId);
-    [ipccode 7] void GetFreeSizeOfVolume([in] String volumeUuid, [out] long freeSize);
-    [ipccode 6] void GetTotalSizeOfVolume([in] String volumeUuid, [out] long totalSize);
     [ipccode 8] void GetBundleStats([in] String pkgName, [out] BundleStats bundleStats, [in]  int appIndex,
                                     [in]  unsigned int statFlag);
     [ipccode 9] void GetSystemSize([out] long systemSize);

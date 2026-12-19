@@ -38,8 +38,6 @@ public:
     int32_t StopUser(int32_t userId) override;
     int32_t CompleteAddUser(int32_t userId) override;
 
-    int32_t GetFreeSizeOfVolume(const std::string &volumeUuid, int64_t &freeSize) override;
-    int32_t GetTotalSizeOfVolume(const std::string &volumeUuid, int64_t &totalSize) override;
     int32_t GetBundleStats(const std::string &pkgName,
                            BundleStats &bundleStats,
                            int32_t appIndex,

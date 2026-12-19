@@ -24,6 +24,9 @@
 #include "storage_service_errno.h"
 #include "storage_service_log.h"
 #include "ext_bundle_stats.h"
+#ifdef DISK_MANAGER
+#include "disk_manager_client.h"
+#endif
 
 using namespace std;
 
@@ -97,32 +100,24 @@ int32_t StorageManagerConnect::GetBundleStats(const std::string &pkgName, Bundle
 
 int32_t StorageManagerConnect::GetFreeSizeOfVolume(const std::string &volumeUuid, int64_t &freeSize)
 {
-    int32_t err = Connect();
-    if (err != E_OK) {
-        LOGE("StorageManagerConnect::GetFreeSizeOfVolume:Connect error");
-        return err;
-    }
-    auto proxy = GetStorageManagerProxy();
-    if (proxy == nullptr) {
-        LOGE("StorageManagerConnect::GetFreeSizeOfVolume proxy == nullptr");
-        return E_SERVICE_IS_NULLPTR;
-    }
-    return proxy->GetFreeSizeOfVolume(volumeUuid, freeSize);
+#ifdef DISK_MANAGER
+    LOGI("StorageManagerConnect::GetFreeSizeOfVolume start");
+    return OHOS::DiskManager::DiskManagerClient::GetInstance().GetFreeSizeOfVolume(volumeUuid, freeSize);
+#else
+    LOGE("StorageManagerConnect::GetFreeSizeOfVolume is not supported without disk_manager");
+    return E_NOT_SUPPORT;
+#endif
 }
 
 int32_t StorageManagerConnect::GetTotalSizeOfVolume(const std::string &volumeUuid, int64_t &totalSize)
 {
-    int32_t err = Connect();
-    if (err != E_OK) {
-        LOGE("StorageManagerConnect::GetTotalSizeOfVolume:Connect error");
-        return err;
-    }
-    auto proxy = GetStorageManagerProxy();
-    if (proxy == nullptr) {
-        LOGE("StorageManagerConnect::GetTotalSizeOfVolume proxy == nullptr");
-        return E_SERVICE_IS_NULLPTR;
-    }
-    return proxy->GetTotalSizeOfVolume(volumeUuid, totalSize);
+#ifdef DISK_MANAGER
+    LOGI("StorageManagerConnect::GetTotalSizeOfVolume start");
+    return OHOS::DiskManager::DiskManagerClient::GetInstance().GetTotalSizeOfVolume(volumeUuid, totalSize);
+#else
+    LOGE("StorageManagerConnect::GetTotalSizeOfVolume is not supported without disk_manager");
+    return E_NOT_SUPPORT;
+#endif
 }
 
 int32_t StorageManagerConnect::GetSystemSize(int64_t &systemSize)

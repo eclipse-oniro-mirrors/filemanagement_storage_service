@@ -51,9 +51,6 @@
 #include "accesstoken_kit.h"
 #include "ipc_skeleton.h"
 #include "storage/bundle_manager_connector.h"
-#ifdef DISK_MANAGER
-#include "disk_manager_client.h"
-#endif
 
 using namespace OHOS::StorageService;
 namespace OHOS {
@@ -313,48 +310,6 @@ int32_t StorageManagerProvider::CompleteAddUser(int32_t userId)
     err = sdCommunication.CompleteAddUser(userId);
     StorageRadar::ReportFucBehavior("CompleteAddUser", userId, "CompleteAddUser End", err);
     return err;
-}
-
-int32_t StorageManagerProvider::GetFreeSizeOfVolume(const std::string &volumeUuid, int64_t &freeSize)
-{
-    freeSize = 0;
-    if (!CheckClientPermission(PERMISSION_STORAGE_MANAGER)) {
-        return E_PERMISSION_DENIED;
-    }
-    LOGI("StorageManagerProvider::getFreeSizeOfVolume start, volumeUuid: %{public}s",
-        GetAnonyString(volumeUuid).c_str());
-
-#ifdef DISK_MANAGER
-    int32_t err = OHOS::DiskManager::DiskManagerClient::GetInstance()
-                     .GetFreeSizeOfVolume(volumeUuid, freeSize);
-    if (err != E_OK) {
-        StorageRadar::ReportGetStorageStatus("DiskManagerClient::GetFreeSizeOfVolume", DEFAULT_USERID, err, "setting");
-    }
-    return err;
-#else
-    return E_NOT_SUPPORT;
-#endif
-}
-
-int32_t StorageManagerProvider::GetTotalSizeOfVolume(const std::string &volumeUuid, int64_t &totalSize)
-{
-    totalSize = 0;
-    if (!CheckClientPermission(PERMISSION_STORAGE_MANAGER)) {
-        return E_PERMISSION_DENIED;
-    }
-    LOGI("StorageManagerProvider::getTotalSizeOfVolume start, volumeUuid: %{public}s",
-        GetAnonyString(volumeUuid).c_str());
-
-#ifdef DISK_MANAGER
-    int32_t err = OHOS::DiskManager::DiskManagerClient::GetInstance()
-                     .GetTotalSizeOfVolume(volumeUuid, totalSize);
-    if (err != E_OK) {
-        StorageRadar::ReportGetStorageStatus("DiskManagerClient::GetTotalSizeOfVolume", DEFAULT_USERID, err, "setting");
-    }
-    return err;
-#else
-    return E_NOT_SUPPORT;
-#endif
 }
 
 int32_t StorageManagerProvider::GetBundleStats(const std::string &pkgName,
