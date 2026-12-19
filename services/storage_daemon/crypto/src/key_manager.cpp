@@ -37,6 +37,10 @@
 #include "utils/string_utils.h"
 #include "utils/test_fault_injection.h"
 
+#ifdef EL5_FILEKEY_MANAGER
+#include "el5_filekey_manager_kit.h"
+#endif
+
 using namespace OHOS::StorageService;
 namespace OHOS {
 namespace StorageDaemon {
@@ -3090,56 +3094,45 @@ int KeyManager::UnregisterUeceActivationCallback()
 int KeyManager::NotifyUeceActivation(uint32_t userId, int32_t resultCode, bool needGetAllAppKey)
 {
 #ifdef EL5_FILEKEY_MANAGER
-    sptr<StorageManager::IUeceActivationCallback> callback = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(ueceMutex_);
-        if (ueceCallback_ == nullptr) {
-            LOGE("el5 activation callback invalid");
-            return E_OK;
-        }
-        callback = ueceCallback_;
+    if (!IsUeceSupport()) {
+        LOGD("[L3:KeyManager] NotifyUeceActivation: UECE not supported, skip");
+        return E_OK;
     }
-    resultCode = (resultCode == E_ACTIVE_REPEATED ? E_OK : resultCode);
+    if (resultCode != E_OK && resultCode != E_ACTIVE_REPEATED) {
+        LOGI("[L3:KeyManager] NotifyUeceActivation: resultCode=%{public}d, skip LoadUserAppKey", resultCode);
+        return E_OK;
+    }
     std::promise<int32_t> promise;
     std::future<int32_t> future = promise.get_future();
     auto startTime = StorageService::StorageRadar::RecordCurrentTime();
-    std::thread callbackThread ([callback, userId, resultCode, needGetAllAppKey, p = std::move(promise)]() mutable {
-        int32_t retValue = E_OK;
-        LOGD("[L3:KeyManager] NotifyUeceActivation: ready for callback, El5 activation result=%{public}d,"
-            "userId=%{public}u, needGetAllAppKey=%{public}d", resultCode, userId, needGetAllAppKey);
-        if (callback != nullptr) {
-            callback->OnEl5Activation(resultCode, userId, needGetAllAppKey, retValue);
-            std::string extraData = "EL5 callback executed, resultCode=" + std::to_string(resultCode);
-            StorageRadar::ReportFucBehavior("NotifyUeceActivation", userId, extraData, resultCode);
-        }
+    std::thread loadThread([userId, needGetAllAppKey, p = std::move(promise)]() mutable {
+        OHOS::Security::AccessToken::LoadOption option = {needGetAllAppKey};
+        int32_t retValue = OHOS::Security::AccessToken::El5FilekeyManagerKit::LoadUserAppKey(
+            static_cast<int32_t>(userId), option);
+        std::string extraData = "LoadUserAppKey ret=" + std::to_string(retValue);
+        StorageRadar::ReportFucBehavior("NotifyUeceActivation", userId, extraData, retValue);
         p.set_value(retValue);
     });
 
     if (future.wait_for(std::chrono::milliseconds(WAIT_THREAD_TIMEOUT_MS)) == std::future_status::timeout) {
-        LOGE("[L3:KeyManager] NotifyUeceActivation: el5 activation callback timed out");
-        callbackThread.detach();
+        LOGE("[L3:KeyManager] NotifyUeceActivation: LoadUserAppKey timed out");
+        loadThread.detach();
         std::ostringstream extraData;
-        extraData << "Notify EL5 timeout, needGetAllAppKey: " << needGetAllAppKey << " resultCode: " << resultCode;
+        extraData << "Notify EL5 timeout, needGetAllAppKey: " << needGetAllAppKey;
         StorageRadar::ReportFucBehavior("NotifyUeceActivation", userId, extraData.str(), E_TASK_TIME_OUT);
         return E_OK;
     }
 
     auto delay = StorageService::StorageRadar::ReportDuration("UNLOCK USER APP KEYS",
         startTime, StorageService::DELAY_TIME_THRESH_HIGH, userId);
-    LOGD("[L3:KeyManager] NotifyUeceActivation: SD_DURATION: UNLOCK USER APP KEYS CB: delay time=%{public}s,"
-        "isAllAppKey=%{public}d",
-        delay.c_str(), needGetAllAppKey);
+    LOGD("[L3:KeyManager] NotifyUeceActivation: SD_DURATION: UNLOCK USER APP KEYS: delay=%{public}s,"
+        "isAllAppKey=%{public}d", delay.c_str(), needGetAllAppKey);
 
     int32_t ret = future.get();
-    LOGD("[L3:KeyManager] NotifyUeceActivation: unlock app keys ret=%{public}d", ret);
-    callbackThread.join();
-    if (resultCode != E_OK || ret == E_PARAMS_INVALID) {
-        LOGI("[L3:KeyManager] NotifyUeceActivation: <<< EXIT <<< [retval=E_OK]");
-        return E_OK;
-    }
-    LOGD("[L3:KeyManager] NotifyUeceActivation: <<< EXIT SUCCESS <<< [retval=%{public}d]", ret);
+    loadThread.join();
+    LOGD("[L3:KeyManager] NotifyUeceActivation: <<< EXIT <<< [retval=%{public}d]", ret);
     return ret;
-# else
+#else
     LOGD("[L3:KeyManager] NotifyUeceActivation: EL5_FILEKEY_MANAGER not supported");
     return E_OK;
 #endif

@@ -2007,7 +2007,7 @@ HWTEST_F(KeyManagerTest, KeyManager_UnregisterUeceActivationCallback_001, TestSi
 
 /**
  * @tc.name: KeyManager_NotifyUeceActivation_001
- * @tc.desc: Verify the KeyManager NotifyUeceActivation function.
+ * @tc.desc: Verify NotifyUeceActivation returns E_OK when UECE not supported.
  * @tc.type: FUNC
  * @tc.require: SR000H0CM9
  */
@@ -2017,29 +2017,77 @@ HWTEST_F(KeyManagerTest, KeyManager_NotifyUeceActivation_001, TestSize.Level1)
     auto &keyManager = KeyManager::GetInstance();
 
     uint32_t userId = 100;
-    keyManager.ueceCallback_ = nullptr;
     EXPECT_EQ(keyManager.NotifyUeceActivation(userId, E_OK, true), E_OK);
-
-    auto ueceCallback = sptr<UeceActivationCallbackMock>(new (std::nothrow) UeceActivationCallbackMock());
-    keyManager.ueceCallback_ = ueceCallback;
-
-    EXPECT_CALL(*ueceCallback, OnEl5Activation(_, _, _, _))
-        .WillOnce(DoAll(Invoke([]() { sleep(1); }), Return(E_OK)));
-    EXPECT_EQ(keyManager.NotifyUeceActivation(userId, E_OK, true), E_OK);
-
-    EXPECT_CALL(*ueceCallback, OnEl5Activation(_, _, _, _))
-        .WillOnce(DoAll(SetArgReferee<3>(E_PARAMS_INVALID), Return(E_OK)));
-    EXPECT_EQ(keyManager.NotifyUeceActivation(userId, E_PARAMS_INVALID, true), E_OK);
-
-    EXPECT_CALL(*ueceCallback, OnEl5Activation(_, _, _, _))
-        .WillOnce(DoAll(SetArgReferee<3>(E_PARAMS_INVALID), Return(E_OK)));
-    EXPECT_EQ(keyManager.NotifyUeceActivation(userId, E_OK, true), E_OK);
-
-    EXPECT_CALL(*ueceCallback, OnEl5Activation(_, _, _, _))
-        .WillOnce(DoAll(SetArgReferee<3>(E_OK), Return(E_OK)));
-    EXPECT_EQ(keyManager.NotifyUeceActivation(userId, E_OK, true), E_OK);
+    EXPECT_EQ(keyManager.NotifyUeceActivation(userId, E_ACTIVE_REPEATED, false), E_OK);
+    EXPECT_EQ(keyManager.NotifyUeceActivation(userId, E_ELX_KEY_ACTIVE_ERROR, true), E_OK);
 
     GTEST_LOG_(INFO) << "KeyManager_NotifyUeceActivation_001 end";
+}
+
+/**
+ * @tc.name: KeyManager_NotifyUeceActivation_002
+ * @tc.desc: Verify NotifyUeceActivation skips LoadUserAppKey when resultCode is error.
+ * @tc.type: FUNC
+ * @tc.require: SR000H0CM9
+ */
+HWTEST_F(KeyManagerTest, KeyManager_NotifyUeceActivation_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "KeyManager_NotifyUeceActivation_002 start";
+    auto &keyManager = KeyManager::GetInstance();
+
+    int fd = open(UECE_PATH, O_CREAT | O_RDWR, 0666);
+    ASSERT_GE(fd, 0);
+    close(fd);
+
+    uint32_t userId = 100;
+    EXPECT_EQ(keyManager.NotifyUeceActivation(userId, E_ELX_KEY_ACTIVE_ERROR, true), E_OK);
+
+    unlink(UECE_PATH);
+    GTEST_LOG_(INFO) << "KeyManager_NotifyUeceActivation_002 end";
+}
+
+/**
+ * @tc.name: KeyManager_NotifyUeceActivation_003
+ * @tc.desc: Verify NotifyUeceActivation direct call path when UECE supported but SA unavailable.
+ * @tc.type: FUNC
+ * @tc.require: SR000H0CM9
+ */
+HWTEST_F(KeyManagerTest, KeyManager_NotifyUeceActivation_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "KeyManager_NotifyUeceActivation_003 start";
+    auto &keyManager = KeyManager::GetInstance();
+
+    int fd = open(UECE_PATH, O_CREAT | O_RDWR, 0666);
+    ASSERT_GE(fd, 0);
+    close(fd);
+
+    uint32_t userId = 100;
+    EXPECT_NE(keyManager.NotifyUeceActivation(userId, E_OK, true), E_OK);
+
+    unlink(UECE_PATH);
+    GTEST_LOG_(INFO) << "KeyManager_NotifyUeceActivation_003 end";
+}
+
+/**
+ * @tc.name: KeyManager_NotifyUeceActivation_004
+ * @tc.desc: Verify NotifyUeceActivation with E_ACTIVE_REPEATED and direct call path.
+ * @tc.type: FUNC
+ * @tc.require: SR000H0CM9
+ */
+HWTEST_F(KeyManagerTest, KeyManager_NotifyUeceActivation_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "KeyManager_NotifyUeceActivation_004 start";
+    auto &keyManager = KeyManager::GetInstance();
+
+    int fd = open(UECE_PATH, O_CREAT | O_RDWR, 0666);
+    ASSERT_GE(fd, 0);
+    close(fd);
+
+    uint32_t userId = 100;
+    EXPECT_NE(keyManager.NotifyUeceActivation(userId, E_ACTIVE_REPEATED, true), E_OK);
+
+    unlink(UECE_PATH);
+    GTEST_LOG_(INFO) << "KeyManager_NotifyUeceActivation_004 end";
 }
 
 /**
