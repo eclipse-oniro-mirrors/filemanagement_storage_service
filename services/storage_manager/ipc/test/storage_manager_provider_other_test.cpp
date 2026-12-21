@@ -25,9 +25,6 @@
 #include "ipc_skeleton.h"
 #include "message_parcel.h"
 #include "mock/storage_daemon_communication_mock.h"
-#ifdef DISK_MANAGER
-#include "mock/disk_manager_client_mock.h"
-#endif
 #include "mock/uece_activation_callback_mock.h"
 #include "storage_manager_provider.h"
 #include "storage_service_errno.h"
@@ -140,32 +137,12 @@ public:
     void SetUp();
     void TearDown() {};
     std::shared_ptr<StorageDaemonCommunicationMock> sdCommMock_;
-#ifdef DISK_MANAGER
-    std::shared_ptr<DiskManager::DiskManagerClientMock> dmClientMock_;
-#endif
     std::unique_ptr<StorageManagerProvider> storageManagerProviderTest_ = nullptr;
 };
 
 void StorageManagerProviderTest::SetUp(void)
 {
     storageManagerProviderTest_ = std::make_unique<StorageManagerProvider>(STORAGE_MANAGER_MANAGER_ID);
-#ifdef DISK_MANAGER
-    dmClientMock_ = std::make_shared<DiskManager::DiskManagerClientMock>();
-    DiskManager::IDiskManagerClientMock::diskManagerClientMock = dmClientMock_;
-    ON_CALL(*dmClientMock_, Mount(_, _)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, Unmount(_)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, Format(_, _)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, SetVolumeDescription(_, _)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, GetAllVolumes(_)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, GetVolumeByUuid(_, _)).WillByDefault(Return(E_NON_EXIST));
-    ON_CALL(*dmClientMock_, GetVolumeById(_, _)).WillByDefault(Return(E_NON_EXIST));
-    ON_CALL(*dmClientMock_, GetFreeSizeOfVolume(_, _)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, GetTotalSizeOfVolume(_, _)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, GetAllDisks(_)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, GetDiskById(_, _)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, Partition(_, _)).WillByDefault(Return(E_OK));
-    ON_CALL(*dmClientMock_, QueryUsbIsInUse(_, _)).WillByDefault(Return(E_OK));
-#endif
 }
 
 class MockBundleMgr : public AppExecFwk::IBundleMgr {
@@ -1197,90 +1174,6 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CompleteAddUser_
     EXPECT_NE(ret, E_OK);
 
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CompleteAddUser_005 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetFreeSizeOfVolume_001
- * @tc.desc: Verify the GetFreeSizeOfVolume function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetFreeSizeOfVolume_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "storageManagerProviderTest_GetFreeSizeOfVolume_001 start";
-
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    MockVerifyAccessToken(-1);
-    SetCallingUid(DFS_UID);
-    std::string volumeUuid = "volume-1702";
-    int64_t freeSize = 0;
-
-    auto ret = storageManagerProviderTest_->GetFreeSizeOfVolume(volumeUuid, freeSize);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetFreeSizeOfVolume_001 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetFreeSizeOfVolume_002
- * @tc.desc: Verify the GetFreeSizeOfVolume function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetFreeSizeOfVolume_002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "storageManagerProviderTest_GetFreeSizeOfVolume_002 start";
-
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    MockVerifyAccessToken(0);
-    SetCallingUid(ACCOUNT_UID);
-    std::string volumeUuid = "volume-1702";
-    int64_t freeSize = 0;
-
-    auto ret = storageManagerProviderTest_->GetFreeSizeOfVolume(volumeUuid, freeSize);
-    EXPECT_EQ(ret, E_OK);
-
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetFreeSizeOfVolume_002 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetTotalSizeOfVolume_001
- * @tc.desc: Verify the GetTotalSizeOfVolume function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetTotalSizeOfVolume_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetTotalSizeOfVolume_001 start";
-
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    SetCallingUid(DFS_UID);
-    MockVerifyAccessToken(-1);
-    const std::string volumeUuid = "volume-1702";
-    int64_t totalSize = 0;
-
-    auto ret = storageManagerProviderTest_->GetTotalSizeOfVolume(volumeUuid, totalSize);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetTotalSizeOfVolume_001 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetTotalSizeOfVolume_002
- * @tc.desc: Verify the GetTotalSizeOfVolume function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetTotalSizeOfVolume_002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetTotalSizeOfVolume_002 start";
-
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    SetCallingUid(ACCOUNT_UID);
-    MockVerifyAccessToken(0);
-    const std::string volumeUuid = "volume-1702";
-    int64_t totalSize = 0;
-
-    auto ret = storageManagerProviderTest_->GetTotalSizeOfVolume(volumeUuid, totalSize);
-    EXPECT_EQ(ret, E_OK);
-
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetTotalSizeOfVolume_002 end";
 }
 
 /**

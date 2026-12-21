@@ -74,6 +74,11 @@ ohos_shared_library("storagestatistics") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
   ]
+
+  if (enable_disk_manager) {
+    defines += [ "DISK_MANAGER" ]
+    external_deps += [ "disk_manager:disk_manager_innerkits" ]
+  }
 }
 
 ohos_shared_library("keymanager") {

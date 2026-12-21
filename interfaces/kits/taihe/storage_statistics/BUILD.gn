@@ -112,6 +112,11 @@ taihe_shared_library("storage_statistics_taihe") {
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
   ]
+
+  if (enable_disk_manager) {
+    defines += [ "DISK_MANAGER" ]
+    external_deps += [ "disk_manager:disk_manager_innerkits" ]
+  }
 }
 
 generate_static_abc("storage_statistics_taihe_abc") {

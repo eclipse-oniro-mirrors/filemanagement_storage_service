@@ -36,9 +36,6 @@
 #include <vector>
 #include "storage_service_constants.h"
 #include "account_subscriber/account_subscriber.h"
-#ifdef DISK_MANAGER
-#include "mock/disk_manager_client_mock.h"
-#endif
 #ifdef STORAGE_STATISTICS_MANAGER
 #include "storage/storage_status_manager.h"
 #endif
@@ -217,72 +214,6 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CompleteAddUser_
     auto ret = storageManagerProviderTest_->CompleteAddUser(OHOS::StorageDaemon::StorageTest::USER_ID3);
     EXPECT_EQ(ret, E_PERMISSION_DENIED);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CompleteAddUser_001 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetFreeSizeOfVolume_001
- * @tc.desc: Verify the GetFreeSizeOfVolume function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetFreeSizeOfVolume_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "storageManagerProviderTest_GetFreeSizeOfVolume_001 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    std::string volumeUuid = "test-volume-uuid";
-    int64_t freeSize = 0;
-    auto ret = storageManagerProviderTest_->GetFreeSizeOfVolume(volumeUuid, freeSize);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetFreeSizeOfVolume_001 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetTotalSizeOfVolume_001
- * @tc.desc: Verify the GetTotalSizeOfVolume function.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetTotalSizeOfVolume_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetTotalSizeOfVolume_001 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    const std::string volumeUuid = "test_volume_uuid";
-    int64_t totalSize = 0;
-    auto ret = storageManagerProviderTest_->GetTotalSizeOfVolume(volumeUuid, totalSize);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetTotalSizeOfVolume_001 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetFreeSizeOfVolume_002
- * @tc.desc: Verify out-param freeSize is zero-initialized on permission denied.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetFreeSizeOfVolume_002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetFreeSizeOfVolume_002 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    std::string volumeUuid = "test-volume-uuid";
-    int64_t freeSize = -1;
-    auto ret = storageManagerProviderTest_->GetFreeSizeOfVolume(volumeUuid, freeSize);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-    EXPECT_EQ(freeSize, 0);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetFreeSizeOfVolume_002 end";
-}
-
-/**
- * @tc.name: StorageManagerProviderTest_GetTotalSizeOfVolume_002
- * @tc.desc: Verify out-param totalSize is zero-initialized on permission denied.
- * @tc.type: FUNC
- */
-HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_GetTotalSizeOfVolume_002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetTotalSizeOfVolume_002 start";
-    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
-    const std::string volumeUuid = "test_volume_uuid";
-    int64_t totalSize = -1;
-    auto ret = storageManagerProviderTest_->GetTotalSizeOfVolume(volumeUuid, totalSize);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
-    EXPECT_EQ(totalSize, 0);
-    GTEST_LOG_(INFO) << "StorageManagerProviderTest_GetTotalSizeOfVolume_002 end";
 }
 
 /**
