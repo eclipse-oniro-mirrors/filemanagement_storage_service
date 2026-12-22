@@ -2080,6 +2080,11 @@ int32_t StorageDaemonProvider::CommonFuseMount(int32_t userId, const std::string
         HiAudit::GetInstance().WriteEnd("CommonFuseMount", E_USERID_RANGE);
         return E_USERID_RANGE;
     }
+    if (path.empty()) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseMount", E_PARAMS_INVALID);
+        LOGE("[L1:StorageDaemonProvider] CommonFuseMount: <<< EXIT FAILED <<< path is empty");
+        return E_PARAMS_INVALID;
+    }
     MountNodeInfo matchedConfig;
     int32_t err = UserPathResolver::MatchFuseMountConfig(userId, path, callUid, matchedConfig);
     if (err != E_OK) {
@@ -2115,6 +2120,11 @@ int32_t StorageDaemonProvider::CommonFuseUMount(int32_t userId, const std::strin
     if (CheckUserIdRange(userId) != E_OK) {
         HiAudit::GetInstance().WriteEnd("CommonFuseUMount", E_USERID_RANGE);
         return E_USERID_RANGE;
+    }
+    if (path.empty()) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", E_PARAMS_INVALID);
+        LOGE("[L1:StorageDaemonProvider] CommonFuseUMount: <<< EXIT FAILED <<< path is empty");
+        return E_PARAMS_INVALID;
     }
     MountNodeInfo matchedConfig;
     int32_t err = UserPathResolver::MatchFuseMountConfig(userId, path, callUid, matchedConfig);

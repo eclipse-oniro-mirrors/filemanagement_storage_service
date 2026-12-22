@@ -891,8 +891,8 @@
         {
             "path": "/mnt/data/<userId>/fuse/anco_fuse",
             "mode": "0711",
-            "uid": 0,
-            "gid": 0
+            "uid": 5557,
+            "gid": 5557
         }
     ],
     "virtual": [

@@ -274,6 +274,17 @@ int32_t StorageDaemonProxy::UMountUdmfClipFuse(int32_t userId, const std::string
     return E_OK;
 }
 
+int32_t StorageDaemonProxy::CommonFuseMount(int32_t userId, const std::string &path, int32_t &fuseFd)
+{
+    fuseFd = 5;
+    return E_OK;
+}
+
+int32_t StorageDaemonProxy::CommonFuseUMount(int32_t userId, const std::string &path)
+{
+    return E_OK;
+}
+
 int32_t StorageDaemonProxy::IsFileOccupied(const std::string &path, const std::vector<std::string> &inputList,
     std::vector<std::string> &outputList, bool &isOccupy)
 {

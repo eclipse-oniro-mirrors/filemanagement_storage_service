@@ -121,61 +121,53 @@ void from_json(const nlohmann::json &j, DirInfo &dirInfo)
     dirInfo.options = ParseKeyValuePairs(optionsStr, ',');
 }
 
-void from_json(const nlohmann::json &j, MountNodeInfo &mountNodeInfo)
+static void GetJsonString(const nlohmann::json &body, const char *key, std::string &out)
 {
-    if (j.contains(FIELDS_SRC_PATH) && j[FIELDS_SRC_PATH].is_string()) {
-        mountNodeInfo.srcPath = j[FIELDS_SRC_PATH].get<std::string>();
+    if (body.contains(key) && body[key].is_string()) {
+        out = body[key].get<std::string>();
     }
+}
 
-    if (j.contains(FIELDS_DEST_PATH) && j[FIELDS_DEST_PATH].is_string()) {
-        mountNodeInfo.dstPath = j[FIELDS_DEST_PATH].get<std::string>();
+static unsigned long ParseMountFlag(const nlohmann::json &body)
+{
+    unsigned long mountFlags = 0;
+    if (!body.contains(FIELDS_MOUNT_FLAGS) || body[FIELDS_MOUNT_FLAGS].is_array()) {
+        return mountFlags;
     }
-    
-    if (j.contains(FIELDS_FS) && j[FIELDS_FS].is_string()) {
-        mountNodeInfo.fsType = j[FIELDS_FS].get<std::string>();
-    }
-    
-    if (j.contains(FIELDS_DATA) && j[FIELDS_DATA].is_string()) {
-        mountNodeInfo.data = j[FIELDS_DATA].get<std::string>();
-    }
-
-    if (j.contains(FIELDS_UID) && j[FIELDS_UID].is_string()) {
-        mountNodeInfo.uid = j[FIELDS_UID].get<std::string>();
-    }
-
-    if (j.contains(FIELDS_DEST_PATH_PREFIX) && j[FIELDS_DEST_PATH_PREFIX].is_string()) {
-        mountNodeInfo.destPathPrefix = j[FIELDS_DEST_PATH_PREFIX].get<std::string>();
-    }
-
-    if (j.contains(FIELDS_MOUNT_OPT) && j[FIELDS_MOUNT_OPT].is_string()) {
-        mountNodeInfo.mountOpt = j[FIELDS_MOUNT_OPT].get<std::string>();
-    }
-
-    mountNodeInfo.mountFlags = 0;
-    if (j.contains(FIELDS_MOUNT_FLAGS) && j[FIELDS_MOUNT_FLAGS].is_array()) {
-        for (const auto &flag : j[FIELDS_MOUNT_FLAGS]) {
-            if (!flag.is_string()) {
-                continue;
-            }
-            auto it = MOUNT_FLAGS_MAP.find(flag.get<std::string>());
-            if (it != MOUNT_FLAGS_MAP.end()) {
-                mountNodeInfo.mountFlags |= it->second;
-            }
+    for (const auto &flag : body[FIELDS_MOUNT_FLAGS]) {
+        if (!flag.is_string()) {
+            continue;
+        }
+        auto it = MOUNT_FLAGS_MAP.find(flag.get<std::string>());
+        if (it != MOUNT_FLAGS_MAP.end()) {
+            mountFlags |= it->second;
         }
     }
+    return mountFlags;
+}
 
-    if (j.contains(FIELDS_CREATE_DEST_PATH) && j[FIELDS_CREATE_DEST_PATH].is_boolean()) {
-        mountNodeInfo.createDstPath = j[FIELDS_CREATE_DEST_PATH].get<bool>();
+void from_json(const nlohmann::json &body, MountNodeInfo &mountNodeInfo)
+{
+    GetJsonString(body, FIELDS_SRC_PATH, mountNodeInfo.srcPath);
+    GetJsonString(body, FIELDS_DEST_PATH, mountNodeInfo.dstPath);
+    GetJsonString(body, FIELDS_FS, mountNodeInfo.fsType);
+    GetJsonString(body, FIELDS_DATA, mountNodeInfo.data);
+    GetJsonString(body, FIELDS_UID, mountNodeInfo.uid);
+    GetJsonString(body, FIELDS_DEST_PATH_PREFIX, mountNodeInfo.destPathPrefix);
+    GetJsonString(body, FIELDS_MOUNT_OPT, mountNodeInfo.mountOpt);
+
+    mountNodeInfo.mountFlags = ParseMountFlag(body)
+
+    if (body.contains(FIELDS_CREATE_DEST_PATH) && body[FIELDS_CREATE_DEST_PATH].is_boolean()) {
+        mountNodeInfo.createDstPath = body[FIELDS_CREATE_DEST_PATH].get<bool>();
     }
-    if (j.contains(FIELDS_DEST_PATH_INFO) && j[FIELDS_DEST_PATH_INFO].is_object()) {
+    if (body.contains(FIELDS_DEST_PATH_INFO) && body[FIELDS_DEST_PATH_INFO].is_object()) {
         mountNodeInfo.dstPathInfo = std::make_shared<DirInfo>();
-        from_json(j[FIELDS_DEST_PATH_INFO], *mountNodeInfo.dstPathInfo);
+        from_json(body[FIELDS_DEST_PATH_INFO], *mountNodeInfo.dstPathInfo);
     }
 
     std::string optionsStr;
-    if (j.contains(FIELDS_OPTIONS) && j[FIELDS_OPTIONS].is_string()) {
-        optionsStr = j[FIELDS_OPTIONS].get<std::string>();
-    }
+    GetJsonString(body, FIELDS_OPTIONS, optionsStr);
     mountNodeInfo.options = ParseKeyValuePairs(optionsStr, ',');
 }
 
@@ -538,6 +530,7 @@ int32_t UserPathResolver::ReplaceUserId(int32_t userId, std::vector<MountNodeInf
         ReplaceAndCount(mountNode.srcPath, USER_ID, std::to_string(userId));
         ReplaceAndCount(mountNode.dstPath, USER_ID, std::to_string(userId));
         ReplaceAndCount(mountNode.data, USER_ID, std::to_string(userId));
+        ReplaceAndCount(mountNode.destPathPrefix, USER_ID, std::to_string(userId));
     }
     LOGI("[L2:UserPathResolver] ReplaceUserId(MountNodeInfo): <<< EXIT SUCCESS <<< userId=%{public}d", userId);
     return E_OK;
