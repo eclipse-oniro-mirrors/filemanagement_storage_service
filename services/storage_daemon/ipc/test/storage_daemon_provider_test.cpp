@@ -3956,6 +3956,24 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_00
 }
 
 /**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseMount_007
+ * @tc.desc: Verify CommonFuseMount with non-existent path returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_007, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_007 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/common_fuse/nonexistent";
+    int32_t callUid = 5557;
+    int32_t fuseFd = 0;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_007 end";
+}
+
+/**
  * @tc.name: StorageDaemonProviderTest_CommonFuseUMount_001
  * @tc.desc: Verify CommonFuseUMount with wrong appUid returns E_PERMISSION_DENIED.
  */
