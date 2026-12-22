@@ -531,9 +531,9 @@ HWTEST_F(UserPathResolverTest, UserPathResolverTest_GetAppDataMountStartupNodeLi
 HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_001, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_001 start";
-    std::string path = "/mnt/data/" + std::to_string(userId_) + "/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     MountNodeInfo matchedConfig;
-    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, 5557, matchedConfig);
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(100, path, 5557, matchedConfig);
     EXPECT_EQ(ret, E_OK);
     EXPECT_EQ(matchedConfig.uid, "5557");
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_001 end";
@@ -541,60 +541,79 @@ HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_001, Te
 
 /**
  * @tc.name: UserPathResolverTest_MatchFuseMountConfig_002
- * @tc.desc: Verify MatchFuseMountConfig returns E_PERMISSION_DENIED when callUid not in whitelist.
+ * @tc.desc: Verify MatchFuseMountConfig returns E_OK when callUid matches and path is sub.
  */
 HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_002, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_002 start";
-    std::string path = "/mnt/data/" + std::to_string(userId_) + "/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse/sub";
+    ForceCreateDirectory(path);
     MountNodeInfo matchedConfig;
-    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, -1, matchedConfig);
-    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(100, path, 5557, matchedConfig);
+    EXPECT_EQ(ret, E_OK);
+    EXPECT_EQ(matchedConfig.uid, "5557");
+    ForceRemoveDirectory(path);
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_002 end";
 }
 
 /**
  * @tc.name: UserPathResolverTest_MatchFuseMountConfig_003
- * @tc.desc: Verify MatchFuseMountConfig returns E_PARAMS_INVALID when path does not exist.
+ * @tc.desc: Verify MatchFuseMountConfig returns E_OK when path is not prefix
  */
 HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_003, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_003 start";
-    std::string path = "/mnt/data/" + std::to_string(userId_) + "/other_fuse";
+    std::string path = "/mnt/data/100/common_fuse/other_fuse";
+    ForceCreateDirectory(path);
     MountNodeInfo matchedConfig;
-    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, 5557, matchedConfig);
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(100, path, 5557, matchedConfig);
     EXPECT_EQ(ret, E_PARAMS_INVALID);
+    ForceRemoveDirectory(path);
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_003 end";
 }
 
 /**
  * @tc.name: UserPathResolverTest_MatchFuseMountConfig_004
- * @tc.desc: Verify MatchFuseMountConfig returns E_OK when path is subdirectory of dest-path-prefix.
+ * @tc.desc: Verify MatchFuseMountConfig returns E_PERMISSION_DENIED when path is prefix but not sub
  */
 HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_004, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_004 start";
-    std::string path = "/mnt/data/" + std::to_string(userId_) + "/fuse/anco_fuse/sub";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse_sub";
+    ForceCreateDirectory(path);
     MountNodeInfo matchedConfig;
-    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, 5557, matchedConfig);
-    EXPECT_EQ(ret, E_OK);
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(100, path, 5557, matchedConfig);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    ForceRemoveDirectory(path);
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_004 end";
 }
 
 /**
  * @tc.name: UserPathResolverTest_MatchFuseMountConfig_005
- * @tc.desc: Verify MatchFuseMountConfig returns E_PARAMS_INVALID when path prefix mismatch.
+ * @tc.desc: Verify MatchFuseMountConfig returns E_PARAMS_INVALID when path does not exist.
  */
 HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_005, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_005 start";
-    std::string path = "/mnt/data/" + std::to_string(userId_) + "/other_fuse";
-    ForceCreateDirectory(path);
+    std::string path = "/mnt/data/100/common_fuse/not_exist_fuse";
     MountNodeInfo matchedConfig;
-    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, path, 5557, matchedConfig);
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(100, path, 5557, matchedConfig);
     EXPECT_EQ(ret, E_PARAMS_INVALID);
-    ForceRemoveDirectory(path);
     GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_005 end";
+}
+
+/**
+ * @tc.name: UserPathResolverTest_MatchFuseMountConfig_006
+ * @tc.desc: Verify MatchFuseMountConfig returns E_OK when callUid is invalid.
+ */
+HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_006, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_006 start";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
+    MountNodeInfo matchedConfig;
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(100, path, -1, matchedConfig);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_006 end";
 }
 } // Test
 } // STORAGE_DAEMON

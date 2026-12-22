@@ -320,7 +320,7 @@
     "fuse-mount": [
         {
             "uid": "5557",
-            "dest-path-prefix": "/mnt/data/<userId>/fuse/anco_fuse",
+            "dest-path-prefix": "/mnt/data/<userId>/common_fuse/anco_fuse",
             "mount-opt": "rootmode=40000,default_permissions,allow_other,user_id=0,group_id=0,context=\"u:object_r:hmdfs:s0\",fscontext=\"u:object_r:hmdfs:s0\"",
             "mount-flags": ["nosuid", "nodev"]
         }
