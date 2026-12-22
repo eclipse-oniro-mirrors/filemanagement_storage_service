@@ -3938,6 +3938,24 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_00
 }
 
 /**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseMount_006
+ * @tc.desc: Verify CommonFuseMount with empty path returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_006, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_006 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "";
+    int32_t callUid = 5557;
+    int32_t fuseFd = 0;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_006 end";
+}
+
+/**
  * @tc.name: StorageDaemonProviderTest_CommonFuseUMount_001
  * @tc.desc: Verify CommonFuseUMount with wrong appUid returns E_PERMISSION_DENIED.
  */
@@ -4022,6 +4040,23 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_0
     int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
     EXPECT_EQ(ret, E_UMOUNT_COMMON_FUSE);
     GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_005 end";
+}
+
+/**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseUMount_006
+ * @tc.desc: Verify CommonFuseUMount with empty path returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_006, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_006 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "";
+    int32_t callUid = 5557;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseUMount_006 end";
 }
 
 #ifdef DISK_MANAGER

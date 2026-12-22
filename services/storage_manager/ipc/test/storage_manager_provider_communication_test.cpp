@@ -1363,6 +1363,22 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_
 }
 
 /**
+ * @tc.name: StorageManagerProviderTest_CommonFuseMount_005
+ * @tc.desc: Verify CommonFuseMount with empty path returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_005, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_005 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "";
+    int32_t fuseFd = -1;
+    auto ret = storageManagerProviderTest_->CommonFuseMount(userId, path, fuseFd);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_005 end";
+}
+
+/**
  * @tc.name: StorageManagerProviderTest_CommonFuseUMount_001
  * @tc.desc: Verify CommonFuseUMount with invalid userId returns E_USERID_RANGE.
  */
@@ -1424,6 +1440,21 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount
     EXPECT_NE(ret, E_USERID_RANGE);
     EXPECT_NE(ret, E_PARAMS_INVALID);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_004 end";
+}
+
+/**
+ * @tc.name: StorageManagerProviderTest_CommonFuseUMount_005
+ * @tc.desc: Verify CommonFuseUMount with empty path returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount_005, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_005 start";
+    ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "";
+    auto ret = storageManagerProviderTest_->CommonFuseUMount(userId, path);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_005 end";
 }
 
 /**

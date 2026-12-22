@@ -1543,19 +1543,22 @@ int32_t StorageManagerProvider::UMountUdmfClipFuse(int32_t userId, const std::st
 int32_t StorageManagerProvider::CommonFuseMount(int32_t userId, const std::string &path, int32_t &fuseFd)
 {
     LOGI("StorageManagerProvider::CommonFuseMount, userId:%{public}d, path:%{public}s", userId, path.c_str());
-    if (CheckUserIdRange(userId) != E_OK) {
-        return E_USERID_RANGE;
-    }
-    if (!CheckClientPermission(PERMISSION_STORAGE_MANAGER)) {
-        LOGE("CommonFuseMount CheckClientPermission failed");
-        return E_PERMISSION_DENIED;
-    }
-    if (IsFilePathInvalid(path)) {
-        return E_PARAMS_INVALID;
-    }
     auto callUid = IPCSkeleton::GetCallingAppUid();
     std::string message = "CommonFuseMount Begin, path:" + path + ",uid:" + std::to_string(callUid);
     StorageRadar::ReportFucBehavior("CommonFuseMount", userId, message, E_OK);
+    if (!CheckClientPermission(PERMISSION_STORAGE_MANAGER)) {
+        StorageRadar::ReportFucBehavior("CommonFuseMount", userId, "CommonFuseMount End", E_PERMISSION_DENIED);
+        return E_PERMISSION_DENIED;
+    }
+    if (CheckUserIdRange(userId) != E_OK) {
+        StorageRadar::ReportFucBehavior("CommonFuseMount", userId, "CommonFuseMount End", E_USERID_RANGE);
+        return E_USERID_RANGE;
+    }
+    if (path.empty() || IsFilePathInvalid(path)) {
+        StorageRadar::ReportFucBehavior("CommonFuseMount", userId, "CommonFuseMount End", E_PARAMS_INVALID);
+        LOGE("StorageManagerProvider::CommonFuseMount path %{public}s is invalid", path.c_str());
+        return E_PARAMS_INVALID;
+    }
     fuseFd = -1;
     auto& sdCommunication = StorageDaemonCommunication::GetInstance();
     int32_t err = sdCommunication.CommonFuseMount(userId, path, callUid, fuseFd);
@@ -1567,19 +1570,22 @@ int32_t StorageManagerProvider::CommonFuseMount(int32_t userId, const std::strin
 int32_t StorageManagerProvider::CommonFuseUMount(int32_t userId, const std::string &path)
 {
     LOGI("StorageManagerProvider::CommonFuseUMount, userId:%{public}d, path:%{public}s", userId, path.c_str());
-    if (CheckUserIdRange(userId) != E_OK) {
-        return E_USERID_RANGE;
-    }
-    if (!CheckClientPermission(PERMISSION_STORAGE_MANAGER)) {
-        LOGE("CommonFuseUMount CheckClientPermission failed");
-        return E_PERMISSION_DENIED;
-    }
-    if (IsFilePathInvalid(path)) {
-        return E_PARAMS_INVALID;
-    }
     auto callUid = IPCSkeleton::GetCallingAppUid();
     std::string message = "CommonFuseUMount Begin, path:" + path + ",uid:" + std::to_string(callUid);
     StorageRadar::ReportFucBehavior("CommonFuseUMount", userId, message, E_OK);
+    if (!CheckClientPermission(PERMISSION_STORAGE_MANAGER)) {
+        StorageRadar::ReportFucBehavior("CommonFuseUMount", userId, "CommonFuseUMount End", E_PERMISSION_DENIED);
+        return E_PERMISSION_DENIED;
+    }
+    if (CheckUserIdRange(userId) != E_OK) {
+        StorageRadar::ReportFucBehavior("CommonFuseUMount", userId, "CommonFuseUMount End", E_USERID_RANGE);
+        return E_USERID_RANGE;
+    }
+    if (path.empty() || IsFilePathInvalid(path)) {
+        StorageRadar::ReportFucBehavior("CommonFuseUMount", userId, "CommonFuseUMount End", E_PARAMS_INVALID);
+        LOGE("StorageManagerProvider::CommonFuseUMount path %{public}s is invalid", path.c_str());
+        return E_PARAMS_INVALID;
+    }
     auto& sdCommunication = StorageDaemonCommunication::GetInstance();
     int32_t err = sdCommunication.CommonFuseUMount(userId, path, callUid);
     StorageRadar::ReportFucBehavior("CommonFuseUMount", userId, "CommonFuseUMount End", err);
