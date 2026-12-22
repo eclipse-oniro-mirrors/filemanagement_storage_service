@@ -156,7 +156,7 @@ void from_json(const nlohmann::json &body, MountNodeInfo &mountNodeInfo)
     GetJsonString(body, FIELDS_DEST_PATH_PREFIX, mountNodeInfo.destPathPrefix);
     GetJsonString(body, FIELDS_MOUNT_OPT, mountNodeInfo.mountOpt);
 
-    mountNodeInfo.mountFlags = ParseMountFlag(body)
+    mountNodeInfo.mountFlags = ParseMountFlag(body);
 
     if (body.contains(FIELDS_CREATE_DEST_PATH) && body[FIELDS_CREATE_DEST_PATH].is_boolean()) {
         mountNodeInfo.createDstPath = body[FIELDS_CREATE_DEST_PATH].get<bool>();
@@ -345,10 +345,10 @@ int32_t UserPathResolver::MatchFuseMountConfig(int32_t userId, int32_t callUid, 
             continue;
         }
         if (configUid != callUid) {
-            continue;
+            uidMatched = true;
+            matchedConfig = config;
+            break;
         }
-        uidMatched = true;
-        matchedConfig = config;
     }
     if (!uidMatched) {
         LOGE("[L2:UserPathResolver] MatchFuseMountConfig: callUid=%{public}d not in whitelist", callUid);
