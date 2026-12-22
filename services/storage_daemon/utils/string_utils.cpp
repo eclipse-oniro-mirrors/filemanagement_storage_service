@@ -488,5 +488,27 @@ bool CheckIdRange(const std::string &id)
     }
     return true;
 }
+
+bool IsCommonFusePathValid(const std::string &path, const std::string &configPath)
+{
+    if (path.empty()) {
+        LOGE("IsCommonFusePathValid: path is empty");
+        return false;
+    }
+    std::string realPath;
+    if (!GetRealPath(path, realPath)) {
+        LOGE("IsCommonFusePathValid: realpath failed for %{public}s", path.c_str());
+        return false;
+    }
+    if (realPath != path) {
+        LOGE("IsCommonFusePathValid: realPath %{public}s diff from path %{public}s", realPath.c_str(), path.c_str());
+        return false;
+    }
+    if (realPath != configPath && realPath.find(configPath + "/") != 0) {
+        LOGE("IsCommonFusePathValid: path %{public}s is invalid", path.c_str());
+        return false;
+    }
+    return true;
+}
 } // namespace StorageDaemon
 } // namespace OHOS

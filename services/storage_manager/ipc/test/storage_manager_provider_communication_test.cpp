@@ -1301,7 +1301,7 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_001 start";
     ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
     int32_t userId = -1;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t fuseFd = -1;
     auto ret = storageManagerProviderTest_->CommonFuseMount(userId, path, fuseFd);
     EXPECT_EQ(ret, E_USERID_RANGE);
@@ -1319,7 +1319,7 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_
     ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
     g_verifyAccessToken = -1;
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t fuseFd = -1;
     auto ret = storageManagerProviderTest_->CommonFuseMount(userId, path, fuseFd);
     EXPECT_EQ(ret, E_PERMISSION_DENIED);
@@ -1353,7 +1353,7 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseMount_
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseMount_004 start";
     ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t fuseFd = -1;
     auto ret = storageManagerProviderTest_->CommonFuseMount(userId, path, fuseFd);
     EXPECT_NE(ret, E_PERMISSION_DENIED);
@@ -1387,7 +1387,7 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_001 start";
     ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
     int32_t userId = -1;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     auto ret = storageManagerProviderTest_->CommonFuseUMount(userId, path);
     EXPECT_EQ(ret, E_USERID_RANGE);
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_001 end";
@@ -1403,7 +1403,7 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount
     ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
     g_verifyAccessToken = -1;
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     auto ret = storageManagerProviderTest_->CommonFuseUMount(userId, path);
     EXPECT_EQ(ret, E_PERMISSION_DENIED);
     g_verifyAccessToken = 0;
@@ -1434,7 +1434,7 @@ HWTEST_F(StorageManagerProviderTest, StorageManagerProviderTest_CommonFuseUMount
     GTEST_LOG_(INFO) << "StorageManagerProviderTest_CommonFuseUMount_004 start";
     ASSERT_TRUE(storageManagerProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     auto ret = storageManagerProviderTest_->CommonFuseUMount(userId, path);
     EXPECT_NE(ret, E_PERMISSION_DENIED);
     EXPECT_NE(ret, E_USERID_RANGE);

@@ -54,9 +54,9 @@ pid_t OHOS::IPCSkeleton::GetCallingAppUid()
     return g_testCallingAppUid;
 }
 
-// 覆盖 GetCallingUid：GetDiskPowerCycleCount/GetDiskPowerOnHours/GetBurnFileList 的
-// uid 门（uid != DISK_MANAGER_UID -> E_PERMISSION_DENIED）经 SetCallingUid 受控，
-// 宿主与设备行为一致（原实现走真实 uid，SMART 类用例在两环境均被门拦截）。
+// 覆盖 GetCallingUid：GetDiskPowerCycleCount/GetDiskPowerOnHours/GetBurnFileList �?
+// uid 门（uid != DISK_MANAGER_UID -> E_PERMISSION_DENIED）经 SetCallingUid 受控�?
+// 宿主与设备行为一致（原实现走真实 uid，SMART 类用例在两环境均被门拦截）�?
 pid_t OHOS::IPCSkeleton::GetCallingUid()
 {
     return g_testCallingAppUid;
@@ -3583,7 +3583,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_OpticalCreateIsoIm
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_001
- * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path exists → E_OK (Check1 A=true + Check3 A=true)
+ * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path exists �?E_OK (Check1 A=true + Check3 A=true)
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_001, TestSize.Level0)
 {
@@ -3593,7 +3593,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_002
- * @tc.desc: ValidateMountPath with PC_ENC prefix, path exists → E_OK (Check1 A=false,B=true + Check3 A=false,B=true)
+ * @tc.desc: ValidateMountPath with PC_ENC prefix, path exists �?E_OK (Check1 A=false,B=true + Check3 A=false,B=true)
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_002, TestSize.Level0)
 {
@@ -3604,7 +3604,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_003
- * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path not exist → E_PARAMS_INVALID
+ * @tc.desc: ValidateMountPath with /mnt/data/ prefix, path not exist �?E_PARAMS_INVALID
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_003, TestSize.Level0)
 {
@@ -3615,7 +3615,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_004
- * @tc.desc: ValidateMountPath with PC_ENC prefix, path not exist → E_OK
+ * @tc.desc: ValidateMountPath with PC_ENC prefix, path not exist �?E_OK
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_004, TestSize.Level0)
 {
@@ -3626,7 +3626,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_005
- * @tc.desc: ValidateMountPath with invalid prefix → E_PARAMS_INVALID (Check1 A=false,B=false)
+ * @tc.desc: ValidateMountPath with invalid prefix �?E_PARAMS_INVALID (Check1 A=false,B=false)
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_005, TestSize.Level0)
 {
@@ -3636,7 +3636,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_
 
 /**
  * @tc.name: StorageDaemonProviderTest_ValidateMountPath_006
- * @tc.desc: ValidateMountPath with empty string → E_PARAMS_INVALID
+ * @tc.desc: ValidateMountPath with empty string �?E_PARAMS_INVALID
  */
 HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_ValidateMountPath_006, TestSize.Level0)
 {
@@ -3855,7 +3855,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_00
     SetCallingUid(999);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 5557;
     int32_t fuseFd = 0;
     int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
@@ -3873,7 +3873,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_00
     SetCallingUid(STORAGE_MANAGER_UID);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = -1;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 5557;
     int32_t fuseFd = 0;
     int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
@@ -3891,7 +3891,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_00
     SetCallingUid(STORAGE_MANAGER_UID);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = -1;
     int32_t fuseFd = 0;
     int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
@@ -3909,7 +3909,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_00
     SetCallingUid(STORAGE_MANAGER_UID);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 5557;
     int32_t fuseFd = 0;
     EXPECT_CALL(*mountManagerMoc_, CommonFuseMount(_, _, _, _)).WillOnce(Return(E_OK));
@@ -3928,7 +3928,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_00
     SetCallingUid(STORAGE_MANAGER_UID);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 5557;
     int32_t fuseFd = 0;
     EXPECT_CALL(*mountManagerMoc_, CommonFuseMount(_, _, _, _)).WillOnce(Return(E_MOUNT_COMMON_FUSE));
@@ -3956,6 +3956,24 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_00
 }
 
 /**
+ * @tc.name: StorageDaemonProviderTest_CommonFuseMount_007
+ * @tc.desc: Verify CommonFuseMount with non-existent path returns E_PARAMS_INVALID.
+ */
+HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseMount_007, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_007 start";
+    SetCallingUid(STORAGE_MANAGER_UID);
+    ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/fuse/nonexistent";
+    int32_t callUid = 5557;
+    int32_t fuseFd = 0;
+    int32_t ret = storageDaemonProviderTest_->CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_EQ(ret, E_PARAMS_INVALID);
+    GTEST_LOG_(INFO) << "StorageDaemonProviderTest_CommonFuseMount_007 end";
+}
+
+/**
  * @tc.name: StorageDaemonProviderTest_CommonFuseUMount_001
  * @tc.desc: Verify CommonFuseUMount with wrong appUid returns E_PERMISSION_DENIED.
  */
@@ -3965,7 +3983,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_0
     SetCallingUid(999);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 5557;
     int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
     EXPECT_EQ(ret, E_PERMISSION_DENIED);
@@ -3982,7 +4000,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_0
     SetCallingUid(STORAGE_MANAGER_UID);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = -1;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 5557;
     int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
     EXPECT_EQ(ret, E_USERID_RANGE);
@@ -3999,7 +4017,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_0
     SetCallingUid(STORAGE_MANAGER_UID);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = -1;
     int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
     EXPECT_EQ(ret, E_PERMISSION_DENIED);
@@ -4016,7 +4034,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_0
     SetCallingUid(STORAGE_MANAGER_UID);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 5557;
     EXPECT_CALL(*mountManagerMoc_, CommonFuseUMount(_, _)).WillOnce(Return(E_OK));
     int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);
@@ -4034,7 +4052,7 @@ HWTEST_F(StorageDaemonProviderTest, StorageDaemonProviderTest_CommonFuseUMount_0
     SetCallingUid(STORAGE_MANAGER_UID);
     ASSERT_TRUE(storageDaemonProviderTest_ != nullptr);
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 5557;
     EXPECT_CALL(*mountManagerMoc_, CommonFuseUMount(_, _)).WillOnce(Return(E_UMOUNT_COMMON_FUSE));
     int32_t ret = storageDaemonProviderTest_->CommonFuseUMount(userId, path, callUid);

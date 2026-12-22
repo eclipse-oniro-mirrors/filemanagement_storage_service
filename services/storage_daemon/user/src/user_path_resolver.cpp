@@ -334,8 +334,7 @@ int32_t UserPathResolver::GetFuseMountNodeList(int32_t userId, std::vector<Mount
     return GetMountNodeList(userId, {JSON_KEY_FUSE_MOUNT}, mountNodeList);
 }
 
-int32_t UserPathResolver::MatchFuseMountConfig(int32_t userId, const std::string &path,
-    int32_t callUid, MountNodeInfo &matchedConfig)
+int32_t UserPathResolver::MatchFuseMountConfig(int32_t userId, int32_t callUid, MountNodeInfo &matchedConfig)
 {
     std::vector<MountNodeInfo> configList;
     GetFuseMountNodeList(userId, configList);
@@ -357,23 +356,6 @@ int32_t UserPathResolver::MatchFuseMountConfig(int32_t userId, const std::string
     }
     if (matchedConfig.destPathPrefix.empty() || matchedConfig.mountOpt.empty()) {
         LOGE("[L2:UserPathResolver] MatchFuseMountConfig: matchedConfig is invalid");
-        return E_PARAMS_INVALID;
-    }
-    char resolvedPath[PATH_MAX] = {0};
-    if (realpath(path.c_str(), resolvedPath) == nullptr) {
-        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: realpath failed, path=%{public}s, errno=%{public}d",
-            path.c_str(), errno);
-        return E_PARAMS_INVALID;
-    }
-    std::string resolved(resolvedPath);
-    if (resolved != path) {
-        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: symlink detected, path=%{public}s, resolved=%{public}s",
-            path.c_str(), resolved.c_str());
-        return E_PARAMS_INVALID;
-    }
-    const std::string &prefix = matchedConfig.destPathPrefix;
-    if (resolved != prefix && resolved.find(prefix + "/") != 0) {
-        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: path invalid, resolved=%{public}s", resolved.c_str());
         return E_PARAMS_INVALID;
     }
     return E_OK;

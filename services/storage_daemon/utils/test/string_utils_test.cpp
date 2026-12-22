@@ -418,6 +418,55 @@ HWTEST_F(StringUtilsTest, StringUtilsTest_IsUdmfClipPathValid_008, testing::ext:
     EXPECT_FALSE(IsUdmfClipPathValid(userId, ""));
     GTEST_LOG_(INFO) << "StringUtilsTest_IsUdmfClipPathValid_008 end";
 }
+
+/**
+ * @tc.name: StringUtilsTest_IsCommonFusePathValid_001
+ * @tc.desc: Verify IsCommonFusePathValid returns true when path matches configPath exactly.
+ */
+HWTEST_F(StringUtilsTest, StringUtilsTest_IsCommonFusePathValid_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StringUtilsTest_IsCommonFusePathValid_001 start";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
+    std::string configPath = "/mnt/data/100/common_fuse/anco_fuse";
+    EXPECT_TRUE(IsCommonFusePathValid(path, configPath));
+    GTEST_LOG_(INFO) << "StringUtilsTest_IsCommonFusePathValid_001 end";
+}
+
+/**
+ * @tc.name: StringUtilsTest_IsCommonFusePathValid_002
+ * @tc.desc: Verify IsCommonFusePathValid returns false when path is empty.
+ */
+HWTEST_F(StringUtilsTest, StringUtilsTest_IsCommonFusePathValid_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StringUtilsTest_IsCommonFusePathValid_002 start";
+    EXPECT_FALSE(IsCommonFusePathValid("", "/mnt/data/100/common_fuse/anco_fuse"));
+    GTEST_LOG_(INFO) << "StringUtilsTest_IsCommonFusePathValid_002 end";
+}
+
+/**
+ * @tc.name: StringUtilsTest_IsCommonFusePathValid_003
+ * @tc.desc: Verify IsCommonFusePathValid returns false when path does not exist.
+ */
+HWTEST_F(StringUtilsTest, StringUtilsTest_IsCommonFusePathValid_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StringUtilsTest_IsCommonFusePathValid_003 start";
+    std::string path = "/mnt/data/100/fuse/nonexistent";
+    EXPECT_FALSE(IsCommonFusePathValid(path, "/mnt/data/100/common_fuse/anco_fuse"));
+    GTEST_LOG_(INFO) << "StringUtilsTest_IsCommonFusePathValid_003 end";
+}
+
+/**
+ * @tc.name: StringUtilsTest_IsCommonFusePathValid_004
+ * @tc.desc: Verify IsCommonFusePathValid returns false when path prefix mismatch.
+ */
+HWTEST_F(StringUtilsTest, StringUtilsTest_IsCommonFusePathValid_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StringUtilsTest_IsCommonFusePathValid_004 start";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
+    std::string configPath = "/mnt/data/100/other_fuse";
+    EXPECT_FALSE(IsCommonFusePathValid(path, configPath));
+    GTEST_LOG_(INFO) << "StringUtilsTest_IsCommonFusePathValid_004 end";
+}
 } // Test
 } // STORAGE_DAEMON
 } // OHOS

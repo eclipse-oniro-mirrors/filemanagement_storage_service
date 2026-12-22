@@ -1372,7 +1372,7 @@ HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseMount_001,
 {
     GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseMount_001 start";
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse_mount";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse_mount";
     ForceCreateDirectory(path);
     MountNodeInfo config;
     config.mountOpt = "rootmode=40000,default_permissions,allow_other";
@@ -1398,7 +1398,7 @@ HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseMount_002,
 {
     GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseMount_002 start";
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse_mount_fail";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse_mount_fail";
     ForceCreateDirectory(path);
     MountNodeInfo config;
     config.mountOpt = "rootmode=40000";
@@ -1420,7 +1420,7 @@ HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseUMount_001
 {
     GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_001 start";
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse_umount";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse_umount";
     ForceCreateDirectory(path);
     EXPECT_CALL(*fileUtilMoc_, UMount2(_, _)).WillOnce(Return(0));
     int32_t ret = MountManager::GetInstance().CommonFuseUMount(userId, path);
@@ -1437,7 +1437,7 @@ HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseUMount_002
 {
     GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_002 start";
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse_umount_fail";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse_umount_fail";
     ForceCreateDirectory(path);
     EXPECT_CALL(*fileUtilMoc_, UMount2(_, _)).WillOnce(SetErrnoAndReturn(EBUSY, -1));
     int32_t ret = MountManager::GetInstance().CommonFuseUMount(userId, path);

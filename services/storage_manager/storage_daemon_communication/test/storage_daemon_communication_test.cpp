@@ -1434,7 +1434,7 @@ HWTEST_F(StorageDaemonCommunicationTest, Daemon_communication_CommonFuseMount_00
     GTEST_LOG_(INFO) << "StorageDaemonCommunicationTest-begin Daemon_communication_CommonFuseMount_001";
     auto& sdCommunication = StorageDaemonCommunication::GetInstance();
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 123;
     int32_t fuseFd = -1;
     int32_t ret = sdCommunication.CommonFuseMount(userId, path, callUid, fuseFd);
@@ -1455,7 +1455,7 @@ HWTEST_F(StorageDaemonCommunicationTest, Daemon_communication_CommonFuseUMount_0
     GTEST_LOG_(INFO) << "StorageDaemonCommunicationTest-begin Daemon_communication_CommonFuseUMount_001";
     auto& sdCommunication = StorageDaemonCommunication::GetInstance();
     int32_t userId = 100;
-    std::string path = "/mnt/data/100/fuse/anco_fuse";
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
     int32_t callUid = 123;
     int32_t ret = sdCommunication.CommonFuseUMount(userId, path, callUid);
     EXPECT_TRUE(ret == E_OK || ret == E_SA_IS_NULLPTR ||

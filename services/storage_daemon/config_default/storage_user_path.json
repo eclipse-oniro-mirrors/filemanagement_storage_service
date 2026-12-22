@@ -847,7 +847,7 @@
             "gid": 0
         },
         {
-            "path": "/mnt/data/<userId>/fuse",
+            "path": "/mnt/data/<userId>/common_fuse",
             "mode": "0711",
             "uid": 0,
             "gid": 0
@@ -889,7 +889,7 @@
             "gid": 3816
         },
         {
-            "path": "/mnt/data/<userId>/fuse/anco_fuse",
+            "path": "/mnt/data/<userId>/common_fuse/anco_fuse",
             "mode": "0711",
             "uid": 5557,
             "gid": 5557
