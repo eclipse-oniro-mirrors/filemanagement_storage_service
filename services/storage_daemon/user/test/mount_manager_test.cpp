@@ -1431,11 +1431,32 @@ HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseUMount_001
 
 /**
  * @tc.name: Storage_Manager_MountManagerTest_CommonFuseUMount_002
- * @tc.desc: Verify CommonFuseUMount returns E_UMOUNT_COMMON_FUSE when UMount2 fails with EBUSY.
+ * @tc.desc: Verify CommonFuseUMount returns E_UMOUNT_COMMON_FUSE when UMount2 fails with ENOENT or EINVAL.
  */
 HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseUMount_002, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_002 start";
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse_umount";
+    ForceCreateDirectory(path);
+    EXPECT_CALL(*fileUtilMoc_, UMount2(_, _)).WillOnce(SetErrnoAndReturn(ENOENT, -1));
+    int32_t ret = MountManager::GetInstance().CommonFuseUMount(userId, path);
+    EXPECT_EQ(ret, E_OK);
+
+    EXPECT_CALL(*fileUtilMoc_, UMount2(_, _)).WillOnce(SetErrnoAndReturn(EINVAL, -1));
+    ret = MountManager::GetInstance().CommonFuseUMount(userId, path);
+    EXPECT_EQ(ret, E_OK);
+    ForceRemoveDirectory(path);
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_002 end";
+}
+
+/**
+ * @tc.name: Storage_Manager_MountManagerTest_CommonFuseUMount_003
+ * @tc.desc: Verify CommonFuseUMount returns E_UMOUNT_COMMON_FUSE when UMount2 fails with EBUSY.
+ */
+HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseUMount_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_003 start";
     int32_t userId = 100;
     std::string path = "/mnt/data/100/common_fuse/anco_fuse_umount_fail";
     ForceCreateDirectory(path);
@@ -1443,7 +1464,7 @@ HWTEST_F(MountManagerTest, Storage_Manager_MountManagerTest_CommonFuseUMount_002
     int32_t ret = MountManager::GetInstance().CommonFuseUMount(userId, path);
     EXPECT_EQ(ret, E_UMOUNT_COMMON_FUSE);
     ForceRemoveDirectory(path);
-    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_002 end";
+    GTEST_LOG_(INFO) << "Storage_Manager_MountManagerTest_CommonFuseUMount_003 end";
 }
 } // STORAGE_DAEMON
 } // OHOS
