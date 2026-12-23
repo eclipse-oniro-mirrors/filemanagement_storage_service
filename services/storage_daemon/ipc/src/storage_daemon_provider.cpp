@@ -2127,7 +2127,7 @@ int32_t StorageDaemonProvider::CommonFuseUMount(int32_t userId, const std::strin
         return err;
     }
     if (!IsCommonFusePathValid(path, matchedConfig.destPathPrefix)) {
-        HiAudit::GetInstance().WriteEnd("CommonFuseMount", E_PARAMS_INVALID);
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", E_PARAMS_INVALID);
         return E_PARAMS_INVALID;
     }
     err = MountManager::GetInstance().CommonFuseUMount(userId, path);
