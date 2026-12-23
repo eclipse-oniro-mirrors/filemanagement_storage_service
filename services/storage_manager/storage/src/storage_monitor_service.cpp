@@ -29,7 +29,6 @@
 #include "parameter.h"
 #include "parameters.h"
 #include "storage/bundle_manager_connector.h"
-#include "storage/storage_quota_controller.h"
 #include "storage/storage_status_manager.h"
 #include "storage/storage_total_status_service.h"
 #include "storage_service_constant.h"
@@ -68,7 +67,6 @@ constexpr int32_t DEFAULT_CHECK_INTERVAL = 60 * 1000; // 60s
 constexpr int32_t SEND_EVENT_INTERVAL = 24; // day
 constexpr int32_t SEND_EVENT_INTERVAL_HIGH_FREQ = 5; // 5m
 constexpr int32_t STORAGE_PARAMS_PATH_LEN = 128;
-constexpr int32_t STORAGE_STATIC_BEGIN_INTERVAL = 10 * 60 * 1000; //10min
 constexpr int32_t STORAGE_FIRST_STATIC_HOUR = 0;
 constexpr int32_t STORAGE_SECOND_STATIC_HOUR = 8;
 constexpr int32_t STORAGE_THIRD_STATIC_HOUR = 16;
@@ -128,9 +126,6 @@ void StorageMonitorService::StartStorageMonitorTask()
         return;
     }
     eventHandler_->PostTask(executeFunc, DEFAULT_CHECK_INTERVAL);
-
-    auto executeUpdateBaseLineByUid = [this] { UpdateBaseLineByUid(); };
-    eventHandler_->PostTask(executeUpdateBaseLineByUid, STORAGE_STATIC_BEGIN_INTERVAL);
 }
 
 void StorageMonitorService::StartEventHandler()
@@ -182,12 +177,6 @@ void StorageMonitorService::Execute()
 #endif
     auto executeFunc = [this] { Execute(); };
     eventHandler_->PostTask(executeFunc, DEFAULT_CHECK_INTERVAL);
-}
-
-void StorageMonitorService::UpdateBaseLineByUid()
-{
-    LOGI("begin update base line by uid task.");
-    StorageQuotaController::GetInstance().UpdateBaseLineByUid();
 }
 
 void StorageMonitorService::MonitorAndManageStorage()

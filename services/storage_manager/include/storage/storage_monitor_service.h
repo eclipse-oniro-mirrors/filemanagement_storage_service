@@ -70,7 +70,6 @@ private:
     void ParseStorageParameters(int64_t totalSize, int64_t totalInode);
     void ParseStorageSizeParameters(int64_t totalSize, const std::string storageParams);
     void ParseStorageInodeParameters(int64_t totalInode, const std::string storageInodeParams);
-    void UpdateBaseLineByUid();
     std::string GetStorageAlertCleanupParams();
     std::string GetStorageAlertInodeCleanupParams();
     std::string GetJsonString(const std::string &faultDesc, const std::string &faultSuggest, bool isHighFreq);

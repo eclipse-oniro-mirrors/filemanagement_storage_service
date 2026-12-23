@@ -317,6 +317,8 @@ int32_t StorageManagerProvider::GetBundleStats(const std::string &pkgName,
                                                int32_t appIndex,
                                                uint32_t statFlag)
 {
+    LOGI("StorageManagerProvider::GetBundleStats enter, pkgName=%{public}s, appIndex=%{public}d, "
+        "statFlag=%{public}u", pkgName.c_str(), appIndex, statFlag);
     StorageRadar::ReportFucBehavior("GetBundleStats", DEFAULT_USERID, "GetBundleStats Begin", E_OK);
     if (!CheckClientPermission(PERMISSION_STORAGE_MANAGER)) {
         return E_PERMISSION_DENIED;
