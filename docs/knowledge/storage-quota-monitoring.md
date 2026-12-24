@@ -31,8 +31,6 @@
 
 除空间阈值外，还存在 **inode 阈值**，默认值定义于 `INODE_DEFAULT_PARAMS`，可通过系统参数 `const.storage_service.inode_alert_policy` 覆盖：`notify_l:25000 / notify_m:100000 / notify_h:10% / clean_l:37500 / clean_m:5% / clean_h:12%`。`MonitorAndManageStorage()` 同时检查 `freeSize` 与 `freeInode`。
 
-监控启动时还会周期性（10min 间隔，`STORAGE_STATIC_BEGIN_INTERVAL`）调用 `StorageQuotaController::UpdateBaseLineByUid()` 更新配额基线（读 CCM 配置）。
-
 ## 统计分类约束
 
 - SYS_SA（系统 SA）的空间不归入用户应用统计。

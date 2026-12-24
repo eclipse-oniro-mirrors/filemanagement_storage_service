@@ -531,21 +531,6 @@ std::string StorageRadar::ReportDuration(const std::string &funcName, int64_t st
     return ret;
 }
 
-void StorageRadar::ReportSetQuotaByBaseline(const std::string &funcName, const std::string &extraData)
-{
-    RadarParameter param = {
-        .orgPkg = DEFAULT_ORGPKGNAME,
-        .userId = DEFAULT_USERID,
-        .funcName = funcName,
-        .bizScene = BizScene::SPACE_STATISTICS,
-        .bizStage = BizStage::BIZ_STAGE_SET_BUNDLE_QUOTA,
-        .keyElxLevel = "NA",
-        .errorCode = E_SET_QUOTA_UID_FAILED,
-        .extraData = extraData
-    };
-    StorageRadar::GetInstance().RecordFunctionResult(param, FILE_STORAGE_MANAGER_FAULT);
-}
-
 void StorageRadar::ReportFucBehavior(const std::string &funcName,
                                      uint32_t userId,
                                      const std::string &extraData,

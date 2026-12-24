@@ -428,15 +428,6 @@ HWTEST_F(StorageRadarTest, StorageRadar_ReportDuration_002, TestSize.Level1)
     GTEST_LOG_(INFO) << "StorageRadar_ReportDuration_002 end";
 }
 
-HWTEST_F(StorageRadarTest, StorageRadar_ReportSetQuotaByBaseline_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "StorageRadar_ReportSetQuotaByBaseline_001 start";
-    std::string funcName = "SetQuotaByBaseline";
-    std::string extraData = "test_data";
-    StorageService::StorageRadar::ReportSetQuotaByBaseline(funcName, extraData);
-    GTEST_LOG_(INFO) << "StorageRadar_ReportSetQuotaByBaseline_001 end";
-}
-
 HWTEST_F(StorageRadarTest, StorageRadar_ReportFucBehavior_001, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "StorageRadar_ReportFucBehavior_001 start";
