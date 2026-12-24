@@ -131,7 +131,7 @@ static void GetJsonString(const nlohmann::json &body, const char *key, std::stri
 static unsigned long ParseMountFlag(const nlohmann::json &body)
 {
     unsigned long mountFlags = 0;
-    if (!body.contains(FIELDS_MOUNT_FLAGS) || body[FIELDS_MOUNT_FLAGS].is_array()) {
+    if (!body.contains(FIELDS_MOUNT_FLAGS) || !body[FIELDS_MOUNT_FLAGS].is_array()) {
         return mountFlags;
     }
     for (const auto &flag : body[FIELDS_MOUNT_FLAGS]) {
