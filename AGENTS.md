@@ -130,7 +130,7 @@ prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 StorageDaemonProviderTes
 | 场景 | 先读 |
 |------|------|
 | 用户创建/删除、PrepareAddUser/StartUser/CompleteAddUser、EL 目录、多用户隔离、回滚 | `docs/knowledge/user-directory-lifecycle.md` |
-| 卷 Mount/Unmount、EJECTING、磁盘热插拔、SD/USB/光驱/MTP 差异、挂载超时 | `docs/knowledge/disk-volume-lifecycle.md` |
+| 卷 Mount/Unmount、EJECTING、磁盘热插拔、SD/USB/光驱/MTP 差异、挂载超时、车机外卡操作超时（`CDC_STORAGE`） | `docs/knowledge/disk-volume-lifecycle.md` |
 | 密钥生成/激活、锁屏/解锁 EL2、V1/V2 兼容、App 密钥 | `docs/knowledge/crypto-key-management.md` |
 | Manager-Daemon 职责、懒连接、崩溃恢复、IPC 新增流程 | `docs/knowledge/ipc-interface-guide.md` |
 | 配额设置/查询、存储监控阈值、共享文件 ACL | `docs/knowledge/storage-quota-monitoring.md` |
@@ -155,7 +155,7 @@ prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 StorageDaemonProviderTes
 
 ### 词汇 → 文档
 
-`need_restore`、`EL5_KEY`、`ActiveUserKeyAndPrepare`、`-ENOENT`、`NotifyUeceActivation` → `crypto-key-management.md`；`EJECTING`、`MOUNTED→REMOVED` → `disk-volume-lifecycle.md` + `enums-and-state-machine.md`；`ForceRemoveDirectory`、`RmDirRecurse` → `constraints-and-traps.md`；`PrepareAddUser→CompleteAddUser→ActiveUserKey→PrepareStartUser` → `user-directory-lifecycle.md`；`JsErrCode`、`E_IPCSS`、`E_SUPPORTEDFS`、JS/CJ/Taihe 错误码映射 → 本文件「项目约束·`JsErrCode` 双枚举约束」+ `storage_service_errno.h`（`JsErrCode` 隐式自增，禁中间插入）。
+`need_restore`、`EL5_KEY`、`ActiveUserKeyAndPrepare`、`-ENOENT`、`NotifyUeceActivation` → `crypto-key-management.md`；`EJECTING`、`MOUNTED→REMOVED` → `disk-volume-lifecycle.md` + `enums-and-state-machine.md`；`ForceRemoveDirectory`、`RmDirRecurse` → `constraints-and-traps.md`；`PrepareAddUser→CompleteAddUser→ActiveUserKey→PrepareStartUser` → `user-directory-lifecycle.md`；`JsErrCode`、`E_IPCSS`、`E_SUPPORTEDFS`、JS/CJ/Taihe 错误码映射 → 本文件「项目约束·`JsErrCode` 双枚举约束」+ `storage_service_errno.h`（`JsErrCode` 隐式自增，禁中间插入）；`CDC_STORAGE`、`RunWithIoTimeout`、`*Timed` → `disk-volume-lifecycle.md` + `constraints-and-traps.md`。
 
 ## 项目约束
 

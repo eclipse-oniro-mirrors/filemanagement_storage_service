@@ -55,6 +55,13 @@ dlopen 失败场景：进程不崩溃、磁盘接口返回 `E_NOT_SUPPORT`、1s 
 2. `blkid /dev/block/sdcard` 检查文件系统类型
 3. 确认挂载路径不存在且可写
 
+### 车机外卡操作超时
+
+1. `hilog -t StorageDaemon | grep -E "EXIT FAILED <<< (validate )?timeout"` 查看哪个外卡操作超时及其 devPath/mountPath
+2. `hilog -t StorageDaemon | grep "running threads reach limit"` 判断是否已攒满 32 个卡住的 worker（此后调用改为同步执行，可能占住 IPC 线程）
+3. `hilog -t StorageDaemon | grep WrapFuncWithExecRadar` 查看超时操作最终实际耗时（含调用方返回之后的时长）
+4. disk_manager 侧是否收到超时（`ret=13601719` 即 `E_TIMEOUT_MOUNT`）并复位了 USB 端口：`hilog | grep -E "exit timeout|UsbHubCtl|ResetUsbPortIfNeeded"`
+
 ### 用户目录异常
 
 1. 确认 userId 在 [0, 10738]（含 ZERO_USER=0）
