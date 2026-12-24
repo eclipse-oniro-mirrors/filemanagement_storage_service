@@ -195,5 +195,13 @@ int32_t DiskUtils::WriteBurnProgress(int32_t progress)
     return IDiskUtilMoc::diskUtilMoc->WriteBurnProgress(progress);
 }
 
+int32_t DiskUtils::Erase(const std::string &devPath)
+{
+    if (IDiskUtilMoc::diskUtilMoc == nullptr) {
+        return E_ERR;
+    }
+    return IDiskUtilMoc::diskUtilMoc->Erase(devPath);
+}
+
 } // namespace StorageDaemon
 } // namespace OHOS

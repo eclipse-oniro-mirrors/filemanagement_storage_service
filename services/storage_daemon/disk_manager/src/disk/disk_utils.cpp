@@ -84,6 +84,9 @@ constexpr uint8_t BLOCK_SIZE_BYTE_2 = 6;
 constexpr uint8_t BLOCK_SIZE_BYTE_3 = 7;
 constexpr int32_t FORMAT_PARTITION_TIMEOUT_S = 5 * 60;
 constexpr int32_t PARTITION_HMFS_VALID = 2;
+constexpr int32_t E_DISC_TYPE_NOT_SUPPORTED = 13601831;
+constexpr int32_t E_FILE_TOO_LARGE = 13601807;
+constexpr int64_t ISO9660_MAX_FILE_SIZE = 4LL * 1024 * 1024 * 1024;
 constexpr const char *VOL_TMP_PERCENT_PATH = "/data/local/vol_tmp/percent";
 #define FDSAN_TAG 1
 const uint64_t NEW_TAG = static_cast<uint64_t>(0xD004301) << 32 | FDSAN_TAG;
@@ -770,16 +773,58 @@ int32_t DiskUtils::PartitionHmfs(const std::string& diskPath)
     return E_OK;
 }
 
+int32_t DiskUtils::CheckBurnSpaceAndFileSize(const std::string &devPath, const BurnOptions &burnOptions,
+    const std::vector<std::string> &burnFileList)
+{
+    LOGI("CheckBurnSpaceAndFileSize devPath=%{public}s", devPath.c_str());
+    std::vector<std::string> fileList;
+    if (burnOptions.isIsoImage) {
+        fileList.push_back(burnOptions.burnPath);
+    } else {
+        fileList = burnFileList;
+    }
+    int64_t burnFileSize = 0;
+    for (const auto &file : fileList) {
+        struct stat st;
+        if (stat(file.c_str(), &st) != 0) {
+            continue;
+        }
+        burnFileSize += st.st_size;
+        if (burnOptions.fsType == "iso9660" && st.st_size > ISO9660_MAX_FILE_SIZE) {
+            LOGE("CheckBurnSpaceAndFileSize: ISO9660 file too large, file=%{public}s size=%{public}" PRId64,
+                file.c_str(), static_cast<int64_t>(st.st_size));
+            return E_FILE_TOO_LARGE;
+        }
+    }
+    int64_t discTotalSize = 0;
+    int64_t discFreeSize = 0;
+    int32_t ret = GetCapacity(devPath, discTotalSize, discFreeSize);
+    if (ret != E_OK) {
+        LOGW("CheckBurnSpaceAndFileSize: GetCapacity failed, skip space check");
+        return E_OK;
+    }
+    if (burnFileSize > discFreeSize) {
+        LOGE("CheckBurnSpaceAndFileSize: insufficient space, burnSize=%{public}" PRId64 " freeSize=%{public}" PRId64,
+            burnFileSize, discFreeSize);
+        return E_BURN_NOSPC;
+    }
+    return E_OK;
+}
+
 int32_t DiskUtils::Erase(const std::string &devPath)
 {
     LOGI("Erase: >>> ENTER <<< devPath=%{public}s", devPath.c_str());
+    std::string oddLabel = GetCDType(devPath);
+    if (oddLabel.find("RW") == std::string::npos) {
+        LOGE("Erase: media not rewritable, discType=%{public}s", oddLabel.c_str());
+        return E_DISC_TYPE_NOT_SUPPORTED;
+    }
     int32_t res = CleanTempDirectory();
     if (res != E_OK) {
         LOGE("Erase: CleanTempDirectory entry failed, non-critical, res=%{public}d", res);
     }
     std::vector<std::string> output;
     std::vector<std::string> cmd = {};
-    std::string oddLabel = GetCDType(devPath);
     if (oddLabel.find("CD") != std::string::npos) {
         std::string wodimPath = "dev=" + devPath;
         cmd = {"wodim", wodimPath, "blank=fast"};

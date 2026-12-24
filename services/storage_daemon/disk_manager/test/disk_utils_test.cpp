@@ -2114,5 +2114,94 @@ HWTEST_F(ExtDiskUtilsTest, ValidateBurnOptions_InvalidBurnPath, TestSize.Level1)
     EXPECT_EQ(ret, E_PARAMS_INVALID);
 }
 
+HWTEST_F(ExtDiskUtilsTest, Erase_NonRewritableMedia, TestSize.Level1)
+{
+    auto moc = std::make_shared<DiskUtilMoc>();
+    IDiskUtilMoc::diskUtilMoc = moc;
+    EXPECT_CALL(*moc, GetCDType(_)).WillOnce(Return("CD-ROM"));
+    int32_t ret = DiskUtils::Erase("/dev/nonexistent_disc_path_for_test");
+    EXPECT_EQ(ret, 13601831);
+    IDiskUtilMoc::diskUtilMoc = nullptr;
+}
+
+HWTEST_F(ExtDiskUtilsTest, Erase_RewritableMedia, TestSize.Level1)
+{
+    auto moc = std::make_shared<DiskUtilMoc>();
+    IDiskUtilMoc::diskUtilMoc = moc;
+    EXPECT_CALL(*moc, GetCDType(_)).WillOnce(Return("CD-RW"));
+    int32_t ret = DiskUtils::Erase("/dev/sr0");
+    EXPECT_NE(ret, 13601831);
+    IDiskUtilMoc::diskUtilMoc = nullptr;
+}
+
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSpaceAndFileSize_GetCapacityFail, TestSize.Level1)
+{
+    BurnOptions opts;
+    opts.isIsoImage = false;
+    opts.burnPath = "";
+    opts.fsType = "iso9660";
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSpaceAndFileSize("/dev/sr0", opts, emptyList), E_OK);
+}
+
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSpaceAndFileSize_IsoStatFail, TestSize.Level1)
+{
+    BurnOptions opts;
+    opts.isIsoImage = true;
+    opts.burnPath = "/tmp/nonexistent_iso_file_test";
+    opts.fsType = "iso9660";
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSpaceAndFileSize("/dev/sr0", opts, emptyList), E_OK);
+}
+
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSpaceAndFileSize_NonIsoEmptyList, TestSize.Level1)
+{
+    BurnOptions opts;
+    opts.isIsoImage = false;
+    opts.burnPath = "";
+    opts.fsType = "iso9660";
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSpaceAndFileSize("/dev/sr0", opts, emptyList), E_OK);
+}
+
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSpaceAndFileSize_NonIsoFileListStatFail, TestSize.Level1)
+{
+    BurnOptions opts;
+    opts.isIsoImage = false;
+    opts.burnPath = "";
+    opts.fsType = "iso9660";
+    std::vector<std::string> fileList;
+    fileList.push_back("/tmp/nonexistent_file_1");
+    fileList.push_back("/tmp/nonexistent_file_2");
+    EXPECT_EQ(DiskUtils::CheckBurnSpaceAndFileSize("/dev/sr0", opts, fileList), E_OK);
+}
+
+HWTEST_F(ExtDiskUtilsTest, Erase_DvdPlusRw, TestSize.Level1)
+{
+    auto moc = std::make_shared<DiskUtilMoc>();
+    IDiskUtilMoc::diskUtilMoc = moc;
+    EXPECT_CALL(*moc, GetCDType(_)).WillOnce(Return("DVD+RW"));
+    EXPECT_NE(DiskUtils::Erase("/dev/sr0"), 13601831);
+    IDiskUtilMoc::diskUtilMoc = nullptr;
+}
+
+HWTEST_F(ExtDiskUtilsTest, Erase_DvdMinusRw, TestSize.Level1)
+{
+    auto moc = std::make_shared<DiskUtilMoc>();
+    IDiskUtilMoc::diskUtilMoc = moc;
+    EXPECT_CALL(*moc, GetCDType(_)).WillOnce(Return("DVD-RW"));
+    EXPECT_NE(DiskUtils::Erase("/dev/sr0"), 13601831);
+    IDiskUtilMoc::diskUtilMoc = nullptr;
+}
+
+HWTEST_F(ExtDiskUtilsTest, Erase_OtherRwType, TestSize.Level1)
+{
+    auto moc = std::make_shared<DiskUtilMoc>();
+    IDiskUtilMoc::diskUtilMoc = moc;
+    EXPECT_CALL(*moc, GetCDType(_)).WillOnce(Return("BD-RE"));
+    EXPECT_EQ(DiskUtils::Erase("/dev/sr0"), 13601831);
+    IDiskUtilMoc::diskUtilMoc = nullptr;
+}
+
 } // namespace StorageDaemon
 } // namespace OHOS

@@ -242,6 +242,7 @@ private:
     std::mutex udmfClipFuseMutex_;
     std::mutex fuseMountMutex_;
 
+    std::vector<std::string> cachedBurnFileList_;
     std::atomic<bool> stopRadarReport_{false};
     std::condition_variable execRadarReportCon_;
     std::mutex onRadarReportLock_;

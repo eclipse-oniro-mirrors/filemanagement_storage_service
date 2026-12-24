@@ -3775,6 +3775,12 @@ int32_t StorageDaemonProvider::Burn(const std::string &devPath,
              "<<< EXIT FAILED <<< ret=%{public}d", ret);
         return ReturnWithOpDiag(ret);
     }
+    ret = DiskManagerLibLoader::GetInstance().CheckBurnSpaceAndFileSize(verifiedPath, parsedOptions,
+        cachedBurnFileList_);
+    if (ret != E_OK) {
+        LOGE("[L1:StorageDaemonProvider] Burn CheckBurnSpaceAndFileSize: <<< EXIT FAILED <<< ret=%{public}d", ret);
+        return ReturnWithOpDiag(ret);
+    }
     ret = DiskManagerLibLoader::GetInstance().BurnDisk(verifiedPath, parsedOptions.fsType, parsedOptions);
     if (ret != E_OK) {
         LOGE("[L1:StorageDaemonProvider] Burn: <<< EXIT FAILED <<< ret=%{public}d", ret);
@@ -3984,6 +3990,8 @@ int32_t StorageDaemonProvider::GetBurnFileList(const std::string &dirPath, int32
         idx++;
     }
     hasMore = (idx < allFiles.size());
+    cachedBurnFileList_.clear();
+    cachedBurnFileList_.insert(cachedBurnFileList_.end(), fileList.begin(), fileList.end());
     LOGI("[L1:StorageDaemonProvider] GetBurnFileList: EXIT total=%{public}zu returned=%{public}zu "
          "bytes=%{public}zu hasMore=%{public}d",
          allFiles.size(), fileList.size(), accumulated, hasMore);

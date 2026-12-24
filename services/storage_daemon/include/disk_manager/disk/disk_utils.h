@@ -73,6 +73,8 @@ public:
     static int32_t QueryCDStatus(const std::string &devPath, int32_t &status);
     static int32_t EjectCD(const std::string &devPath);
     static int32_t Erase(const std::string &devPath);
+    static int32_t CheckBurnSpaceAndFileSize(const std::string &devPath, const BurnOptions &burnOptions,
+        const std::vector<std::string> &burnFileList);
     static int32_t Eject(const std::string &devName);
     static int32_t GetVolumeOpProcess(const std::string &volId, int32_t &progressPct);
     static int32_t WriteBurnProgress(int32_t progress);

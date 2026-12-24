@@ -88,6 +88,10 @@ constexpr uint8_t SCSI_SENSE_KEY_ILLEGAL_REQUEST = 0x05;
 constexpr uint8_t SCSI_ASC_OFFSET = 12;
 constexpr uint8_t SCSI_ASCQ_OFFSET = 13;
 constexpr uint8_t DISC_STATUS_COMPLETE = 2;
+constexpr uint8_t DISC_STATUS_RESTRICTED_OVERWRITE = 3;
+constexpr int32_t CLOSE_STATUS_INCOMPLETE = 1;
+constexpr int32_t CLOSE_STATUS_COMPLETE = 2;
+constexpr int32_t CLOSE_STATUS_UNSUPPORT = 3;
 constexpr uint8_t TRACK_INFO_NWA_VALID_OFFSET = 7;
 constexpr uint8_t TRACK_INFO_NWA_VALID_MASK = 0x01;
 constexpr uint8_t TRACK_INFO_NWA_OFFSET = 12;
@@ -451,6 +455,34 @@ int IsBlankCD(const std::string &diskPath, bool &isBlankCD)
     }
     LOGE("Unable to read disc information.");
     return E_ERR;
+}
+
+int32_t GetDiscCloseStatusByType(const std::string &diskPath, const std::string &discType)
+{
+    LOGI("GetDiscCloseStatusByType: >>> ENTER <<< discType=%{public}s", discType.c_str());
+    if (discType.find("ROM") != std::string::npos) {
+        return CLOSE_STATUS_COMPLETE;
+    }
+    if (discType.find("DVD+RW") != std::string::npos) {
+        return CLOSE_STATUS_UNSUPPORT;
+    }
+    bool isExistCD = false;
+    if (IsExistCD(diskPath, isExistCD) != E_OK || !isExistCD) {
+        LOGE("GetDiscCloseStatusByType: disc not exist");
+        return CLOSE_STATUS_UNSUPPORT;
+    }
+    uint8_t buf[MAX_BUF];
+    if (ReadDiscInfo(diskPath, READ_DISC_INFO_OPCODE, buf, sizeof(buf)) != E_OK) {
+        LOGE("GetDiscCloseStatusByType: ReadDiscInfo failed");
+        return CLOSE_STATUS_UNSUPPORT;
+    }
+    uint8_t discStatus = buf[DISC_STATUS_BYTE_INDEX] & DISC_STATUS_MASK;
+    if (discStatus == DISC_STATUS_RESTRICTED_OVERWRITE && discType.find("DVD-RW") != std::string::npos) {
+        return CLOSE_STATUS_UNSUPPORT;
+    }
+    int32_t closeStatus = (discStatus == DISC_STATUS_COMPLETE) ? CLOSE_STATUS_COMPLETE : CLOSE_STATUS_INCOMPLETE;
+    LOGI("GetDiscCloseStatusByType: <<< EXIT SUCCESS <<< closeStatus=%{public}d", closeStatus);
+    return closeStatus;
 }
 
 std::string DiskType2Str(uint8_t diskType)

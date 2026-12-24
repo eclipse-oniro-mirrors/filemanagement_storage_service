@@ -41,6 +41,7 @@ struct SgIoResult {
     std::vector<uint8_t> data; // 写入 dxferp 的数据（可空）
 };
 
+constexpr size_t MOCK_RESP_BUF_LEN = 32;
 std::deque<SgIoResult> g_sgScript;
 SgIoResult g_sgDefault;
 bool g_realpathFail = false;
@@ -149,8 +150,9 @@ extern "C" int __wrap_ioctl(int fd, unsigned long request, ...)
             hdr->info = res.infoOk ? 0U : static_cast<unsigned int>(SG_INFO_CHECK);
             hdr->sb_len_wr = 0;
         }
+        return 0;
     }
-    return 0;
+    return res.ioctlRet;
 }
 
 extern "C" char *__wrap_realpath(const char *path, char *resolved)
@@ -424,6 +426,68 @@ HWTEST_F(DiskCommonUtilsTest, GetBdTrackCapacity_FallbackToReadCapacity, TestSiz
     EXPECT_EQ(GetBdTrackCapacity(3, total, used), E_OK);
     EXPECT_EQ(total, static_cast<int64_t>(100 * ODD_LOGICAL_SECTOR_SIZE));
     EXPECT_EQ(used, -1);
+}
+
+/* ---------------- GetDiscCloseStatusByType ---------------- */
+
+std::vector<uint8_t> MakeDiscStatusResp(uint8_t discStatus)
+{
+    std::vector<uint8_t> d(MOCK_RESP_BUF_LEN, 0);
+    d[DISC_STATUS_BYTE_INDEX] = discStatus & DISC_STATUS_MASK;
+    return d;
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_Rom, TestSize.Level1)
+{
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "CD-ROM"), 2);
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "DVD-ROM"), 2);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_DvdPlusRw, TestSize.Level1)
+{
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "DVD+RW"), 3);
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "DVD+RW/DL"), 3);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_DiscNotExist, TestSize.Level1)
+{
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/nonexistent", ""), 3);
+    EXPECT_EQ(GetDiscCloseStatusByType("", ""), 3);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_DiscStatusComplete, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{4, true, {}});
+    g_sgScript.push_back(SgIoResult{0, true, MakeDiscStatusResp(2)});
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "CD-R"), 2);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_DiscStatusIncomplete, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{4, true, {}});
+    g_sgScript.push_back(SgIoResult{0, true, MakeDiscStatusResp(1)});
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "CD-R"), 1);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_RestrictedOverwriteDvdRw, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{4, true, {}});
+    g_sgScript.push_back(SgIoResult{0, true, MakeDiscStatusResp(3)});
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "DVD-RW"), 3);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_RestrictedOverwriteCdRw, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{4, true, {}});
+    g_sgScript.push_back(SgIoResult{0, true, MakeDiscStatusResp(3)});
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "CD-RW"), 1);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_ReadDiscInfoFail, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{4, true, {}});
+    g_sgScript.push_back(SgIoResult{-1, true, {}});
+    EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "CD-R"), 3);
 }
 
 } // namespace StorageDaemon
