@@ -344,7 +344,7 @@ int32_t UserPathResolver::MatchFuseMountConfig(int32_t userId, int32_t callUid, 
         if (!ConvertStringToInt32(config.uid, configUid)) {
             continue;
         }
-        if (configUid != callUid) {
+        if (configUid == callUid) {
             uidMatched = true;
             matchedConfig = config;
             break;
