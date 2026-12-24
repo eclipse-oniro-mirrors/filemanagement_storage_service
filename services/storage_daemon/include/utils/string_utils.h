@@ -51,6 +51,7 @@ bool CheckLevelRange(uint32_t level);
 bool CheckInputListRange(const std::vector<std::string> &inputList);
 bool CheckLocalIdListRange(const std::vector<int32_t> &localList);
 bool CheckIdRange(const std::string &id);
+bool IsCommonFusePathValid(const std::string &path, const std::string &configPath);
 } // namespace StorageDaemon
 } // namespace OHOS
 #endif // STORAGE_DAEMON_UTILS_STRING_UTILS_H

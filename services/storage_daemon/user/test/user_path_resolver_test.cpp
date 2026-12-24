@@ -19,12 +19,14 @@
 #include <fstream>
 #include <memory>
 #include <cstdlib>
+#include <unistd.h>
 #include <gtest/gtest.h>
 
 #include "storage_service_errno.h"
 #include "storage_service_constant.h"
 #include "user/mount_constant.h"
 #include "file_utils_mock.h"
+#include "directory_ex.h"
 
 namespace OHOS {
 namespace StorageDaemon {
@@ -144,22 +146,22 @@ HWTEST_F(UserPathResolverTest, UserPathResolverTest_MountNodeInfo_FromJson_001, 
         {
             R"({"src-path": "/src", "dest-path": "/dst", "file-system-type": "ext4", "data": "data",
                 "mount-flags": ["rec"], "create-dest-path": true, "dest-path-info": {}, "options": "key1=value1"})",
-            MountNodeInfo{"/src", "/dst", "ext4", MS_REC, "data", true,
+            MountNodeInfo{"/src", "/dst", "ext4", MS_REC, "data", "", "", "", true,
                 std::make_shared<DirInfo>(), {{"key1", "value1"}}}
         },
         {
             R"({"src-path": "", "dest-path": "", "file-system-type": "", "data": "", "mount-flags": [],
                 "create-dest-path": false, "dest-path-info": {}, "options": ""})",
-            MountNodeInfo{"", "", "", 0, "", false, nullptr, {}}
+            MountNodeInfo{"", "", "", 0, "", "", "", "", false, nullptr, {}}
         },
         {
             R"({"src-path": 123, "dest-path": 123, "file-system-type": 123, "data": 123, "mount-flags": {},
                 "create-dest-path": "false", "dest-path-info": 123, "options": 123})",
-            MountNodeInfo{"", "", "", 0, "", false, nullptr, {}}
+            MountNodeInfo{"", "", "", 0, "", "", "", "", false, nullptr, {}}
         },
         {
             R"({})",
-            MountNodeInfo{"", "", "", 0, "", false, nullptr, {}}
+            MountNodeInfo{"", "", "", 0, "", "", "", "", false, nullptr, {}}
         },
     };
     for (auto &test : testMap) {
@@ -520,6 +522,33 @@ HWTEST_F(UserPathResolverTest, UserPathResolverTest_GetAppDataMountStartupNodeLi
     DeleteFile(string(STORAGE_ETC_PATH) + STORAGE_MOUNT_INFO);
 
     EXPECT_EQ(UserPathResolver::GetAppDataMountStartupNodeList(userId_, mountNodeList), E_OK);
+}
+
+/**
+ * @tc.name: UserPathResolverTest_MatchFuseMountConfig_001
+ * @tc.desc: Verify MatchFuseMountConfig returns E_OK when callUid matches.
+ */
+HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_001 start";
+    MountNodeInfo matchedConfig;
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, 5557, matchedConfig);
+    EXPECT_EQ(ret, E_OK);
+    EXPECT_EQ(matchedConfig.uid, "5557");
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_001 end";
+}
+
+/**
+ * @tc.name: UserPathResolverTest_MatchFuseMountConfig_002
+ * @tc.desc: Verify MatchFuseMountConfig returns E_PERMISSION_DENIED when callUid not in whitelist.
+ */
+HWTEST_F(UserPathResolverTest, UserPathResolverTest_MatchFuseMountConfig_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_002 start";
+    MountNodeInfo matchedConfig;
+    int32_t ret = UserPathResolver::MatchFuseMountConfig(userId_, -1, matchedConfig);
+    EXPECT_EQ(ret, E_PERMISSION_DENIED);
+    GTEST_LOG_(INFO) << "UserPathResolverTest_MatchFuseMountConfig_002 end";
 }
 
 } // Test

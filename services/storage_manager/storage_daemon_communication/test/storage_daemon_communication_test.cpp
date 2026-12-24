@@ -1422,4 +1422,45 @@ HWTEST_F(StorageDaemonCommunicationTest, Daemon_communication_UMountUdmfClipFuse
     GTEST_LOG_(INFO) << "StorageDaemonCommunicationTest-end Daemon_communication_UMountUdmfClipFuse_001";
 }
 
+/**
+ * @tc.number: SUB_STORAGE_Daemon_communication_CommonFuseMount_001
+ * @tc.name: Daemon_communication_CommonFuseMount_001
+ * @tc.desc: Test function of CommonFuseMount interface when Daemon SA is not running.
+ * @tc.type: FUNC
+ * @tc.require: 20261203317572
+ */
+HWTEST_F(StorageDaemonCommunicationTest, Daemon_communication_CommonFuseMount_001, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonCommunicationTest-begin Daemon_communication_CommonFuseMount_001";
+    auto& sdCommunication = StorageDaemonCommunication::GetInstance();
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
+    int32_t callUid = 123;
+    int32_t fuseFd = -1;
+    int32_t ret = sdCommunication.CommonFuseMount(userId, path, callUid, fuseFd);
+    EXPECT_TRUE(ret == E_OK || ret == E_SA_IS_NULLPTR ||
+                ret == E_SERVICE_IS_NULLPTR || ret == E_REMOTE_IS_NULLPTR);
+    GTEST_LOG_(INFO) << "StorageDaemonCommunicationTest-end Daemon_communication_CommonFuseMount_001";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Daemon_communication_CommonFuseUMount_001
+ * @tc.name: Daemon_communication_CommonFuseUMount_001
+ * @tc.desc: Test function of CommonFuseUMount interface when Daemon SA is not running.
+ * @tc.type: FUNC
+ * @tc.require: 20261203317572
+ */
+HWTEST_F(StorageDaemonCommunicationTest, Daemon_communication_CommonFuseUMount_001, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageDaemonCommunicationTest-begin Daemon_communication_CommonFuseUMount_001";
+    auto& sdCommunication = StorageDaemonCommunication::GetInstance();
+    int32_t userId = 100;
+    std::string path = "/mnt/data/100/common_fuse/anco_fuse";
+    int32_t callUid = 123;
+    int32_t ret = sdCommunication.CommonFuseUMount(userId, path, callUid);
+    EXPECT_TRUE(ret == E_OK || ret == E_SA_IS_NULLPTR ||
+                ret == E_SERVICE_IS_NULLPTR || ret == E_REMOTE_IS_NULLPTR);
+    GTEST_LOG_(INFO) << "StorageDaemonCommunicationTest-end Daemon_communication_CommonFuseUMount_001";
+}
+
 } // namespace

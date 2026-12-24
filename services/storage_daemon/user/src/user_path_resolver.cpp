@@ -18,6 +18,7 @@
 #include <iostream>
 #include <fstream>
 #include <cstdlib>
+#include <climits>
 #include <sstream>
 
 #include "storage_service_errno.h"
@@ -45,6 +46,8 @@ constexpr const char *FIELDS_PATH = "path";
 constexpr const char *FIELDS_MODE = "mode";
 constexpr const char *FIELDS_UID = "uid";
 constexpr const char *FIELDS_GID = "gid";
+constexpr const char *FIELDS_DEST_PATH_PREFIX = "dest-path-prefix";
+constexpr const char *FIELDS_MOUNT_OPT = "mount-opt";
 
 // 可选属性
 constexpr const char *FIELDS_OPTIONS = "options";
@@ -67,6 +70,7 @@ constexpr const char *JSON_KEY_VIRTUAL = "virtual";
 constexpr const char *JSON_KEY_APPDATA_MOUNT = "appdata-mount";
 constexpr const char *JSON_KEY_APPDATA_MOUNT_STARTUP = "appdata-mount-startup";
 constexpr const char *JSON_KEY_HMDFS_MOUNT = "hmdfs-mount";
+constexpr const char *JSON_KEY_FUSE_MOUNT = "fuse-mount";
 
 static const std::unordered_map<std::string, unsigned long> MOUNT_FLAGS_MAP {
     {"rec", MS_REC},    // 递归挂载
@@ -117,49 +121,53 @@ void from_json(const nlohmann::json &j, DirInfo &dirInfo)
     dirInfo.options = ParseKeyValuePairs(optionsStr, ',');
 }
 
-void from_json(const nlohmann::json &j, MountNodeInfo &mountNodeInfo)
+static void GetJsonString(const nlohmann::json &body, const char *key, std::string &out)
 {
-    if (j.contains(FIELDS_SRC_PATH) && j[FIELDS_SRC_PATH].is_string()) {
-        mountNodeInfo.srcPath = j[FIELDS_SRC_PATH].get<std::string>();
+    if (body.contains(key) && body[key].is_string()) {
+        out = body[key].get<std::string>();
     }
+}
 
-    if (j.contains(FIELDS_DEST_PATH) && j[FIELDS_DEST_PATH].is_string()) {
-        mountNodeInfo.dstPath = j[FIELDS_DEST_PATH].get<std::string>();
+static unsigned long ParseMountFlag(const nlohmann::json &body)
+{
+    unsigned long mountFlags = 0;
+    if (!body.contains(FIELDS_MOUNT_FLAGS) || !body[FIELDS_MOUNT_FLAGS].is_array()) {
+        return mountFlags;
     }
-    
-    if (j.contains(FIELDS_FS) && j[FIELDS_FS].is_string()) {
-        mountNodeInfo.fsType = j[FIELDS_FS].get<std::string>();
-    }
-    
-    if (j.contains(FIELDS_DATA) && j[FIELDS_DATA].is_string()) {
-        mountNodeInfo.data = j[FIELDS_DATA].get<std::string>();
-    }
-
-    mountNodeInfo.mountFlags = 0;
-    if (j.contains(FIELDS_MOUNT_FLAGS) && j[FIELDS_MOUNT_FLAGS].is_array()) {
-        for (const auto &flag : j[FIELDS_MOUNT_FLAGS]) {
-            if (!flag.is_string()) {
-                continue;
-            }
-            auto it = MOUNT_FLAGS_MAP.find(flag.get<std::string>());
-            if (it != MOUNT_FLAGS_MAP.end()) {
-                mountNodeInfo.mountFlags |= it->second;
-            }
+    for (const auto &flag : body[FIELDS_MOUNT_FLAGS]) {
+        if (!flag.is_string()) {
+            continue;
+        }
+        auto it = MOUNT_FLAGS_MAP.find(flag.get<std::string>());
+        if (it != MOUNT_FLAGS_MAP.end()) {
+            mountFlags |= it->second;
         }
     }
+    return mountFlags;
+}
 
-    if (j.contains(FIELDS_CREATE_DEST_PATH) && j[FIELDS_CREATE_DEST_PATH].is_boolean()) {
-        mountNodeInfo.createDstPath = j[FIELDS_CREATE_DEST_PATH].get<bool>();
+void from_json(const nlohmann::json &body, MountNodeInfo &mountNodeInfo)
+{
+    GetJsonString(body, FIELDS_SRC_PATH, mountNodeInfo.srcPath);
+    GetJsonString(body, FIELDS_DEST_PATH, mountNodeInfo.dstPath);
+    GetJsonString(body, FIELDS_FS, mountNodeInfo.fsType);
+    GetJsonString(body, FIELDS_DATA, mountNodeInfo.data);
+    GetJsonString(body, FIELDS_UID, mountNodeInfo.uid);
+    GetJsonString(body, FIELDS_DEST_PATH_PREFIX, mountNodeInfo.destPathPrefix);
+    GetJsonString(body, FIELDS_MOUNT_OPT, mountNodeInfo.mountOpt);
+
+    mountNodeInfo.mountFlags = ParseMountFlag(body);
+
+    if (body.contains(FIELDS_CREATE_DEST_PATH) && body[FIELDS_CREATE_DEST_PATH].is_boolean()) {
+        mountNodeInfo.createDstPath = body[FIELDS_CREATE_DEST_PATH].get<bool>();
     }
-    if (j.contains(FIELDS_DEST_PATH_INFO) && j[FIELDS_DEST_PATH_INFO].is_object()) {
+    if (body.contains(FIELDS_DEST_PATH_INFO) && body[FIELDS_DEST_PATH_INFO].is_object()) {
         mountNodeInfo.dstPathInfo = std::make_shared<DirInfo>();
-        from_json(j[FIELDS_DEST_PATH_INFO], *mountNodeInfo.dstPathInfo);
+        from_json(body[FIELDS_DEST_PATH_INFO], *mountNodeInfo.dstPathInfo);
     }
 
     std::string optionsStr;
-    if (j.contains(FIELDS_OPTIONS) && j[FIELDS_OPTIONS].is_string()) {
-        optionsStr = j[FIELDS_OPTIONS].get<std::string>();
-    }
+    GetJsonString(body, FIELDS_OPTIONS, optionsStr);
     mountNodeInfo.options = ParseKeyValuePairs(optionsStr, ',');
 }
 
@@ -321,6 +329,38 @@ int32_t UserPathResolver::GetHmdfsMountNodeList(int32_t userId, std::vector<Moun
     return GetMountNodeList(userId, {JSON_KEY_HMDFS_MOUNT}, mountNodeList);
 }
 
+int32_t UserPathResolver::GetFuseMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList)
+{
+    return GetMountNodeList(userId, {JSON_KEY_FUSE_MOUNT}, mountNodeList);
+}
+
+int32_t UserPathResolver::MatchFuseMountConfig(int32_t userId, int32_t callUid, MountNodeInfo &matchedConfig)
+{
+    std::vector<MountNodeInfo> configList;
+    GetFuseMountNodeList(userId, configList);
+    bool uidMatched = false;
+    for (const auto &config : configList) {
+        int32_t configUid = 0;
+        if (!ConvertStringToInt32(config.uid, configUid)) {
+            continue;
+        }
+        if (configUid == callUid) {
+            uidMatched = true;
+            matchedConfig = config;
+            break;
+        }
+    }
+    if (!uidMatched) {
+        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: callUid=%{public}d not in whitelist", callUid);
+        return E_PERMISSION_DENIED;
+    }
+    if (matchedConfig.destPathPrefix.empty() || matchedConfig.mountOpt.empty()) {
+        LOGE("[L2:UserPathResolver] MatchFuseMountConfig: matchedConfig is invalid");
+        return E_PARAMS_INVALID;
+    }
+    return E_OK;
+}
+
 
 int32_t UserPathResolver::GetMountNodeList(int32_t userId, const std::vector<std::string> &pathKeys,
     std::vector<MountNodeInfo> &mountNodeList)
@@ -472,6 +512,7 @@ int32_t UserPathResolver::ReplaceUserId(int32_t userId, std::vector<MountNodeInf
         ReplaceAndCount(mountNode.srcPath, USER_ID, std::to_string(userId));
         ReplaceAndCount(mountNode.dstPath, USER_ID, std::to_string(userId));
         ReplaceAndCount(mountNode.data, USER_ID, std::to_string(userId));
+        ReplaceAndCount(mountNode.destPathPrefix, USER_ID, std::to_string(userId));
     }
     LOGI("[L2:UserPathResolver] ReplaceUserId(MountNodeInfo): <<< EXIT SUCCESS <<< userId=%{public}d", userId);
     return E_OK;

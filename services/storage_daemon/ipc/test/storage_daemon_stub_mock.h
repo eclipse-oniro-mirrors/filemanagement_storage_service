@@ -88,6 +88,8 @@ public:
     MOCK_METHOD2(UMountCloudDiskFuse, int32_t (int32_t, const std::string &));
     MOCK_METHOD3(MountUdmfClipFuse, int32_t (int32_t, const std::string &, int32_t &));
     MOCK_METHOD2(UMountUdmfClipFuse, int32_t (int32_t, const std::string &));
+    MOCK_METHOD4(CommonFuseMount, int32_t (int32_t, const std::string &, int32_t, int32_t &));
+    MOCK_METHOD3(CommonFuseUMount, int32_t (int32_t, const std::string &, int32_t));
     MOCK_METHOD1(AddDeathRecipient, bool(const sptr<DeathRecipient> &));
     MOCK_METHOD1(RemoveDeathRecipient, bool(const sptr<DeathRecipient> &));
     MOCK_METHOD4(IsFileOccupied, int32_t (const std::string &, const std::vector<std::string> &,

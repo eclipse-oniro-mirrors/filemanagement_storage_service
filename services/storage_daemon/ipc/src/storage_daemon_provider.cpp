@@ -2148,6 +2148,85 @@ int32_t StorageDaemonProvider::UMountUdmfClipFuse(int32_t userId, const std::str
     return err;
 }
 
+int32_t StorageDaemonProvider::CommonFuseMount(int32_t userId, const std::string &path, int32_t callUid,
+    int32_t &fuseFd)
+{
+    std::lock_guard<std::mutex> lock(fuseMountMutex_);
+    LOGI("[L1:StorageDaemonProvider] CommonFuseMount: >>> ENTER <<< userId=%{public}d, path=%{public}s,"
+        "callUid=%{public}d", userId, path.c_str(), callUid);
+    HiAudit::GetInstance().WriteStart("CommonFuseMount", "userId:" + std::to_string(userId) + ",path:" + path +
+        ",callUid:" + std::to_string(callUid));
+    auto appUid = IPCSkeleton::GetCallingAppUid();
+    if (appUid != STORAGE_MANAGER_UID) {
+        LOGE("[L1:StorageDaemonProvider] CommonFuseMount: <<< EXIT FAILED <<< uid=%{public}d is invalid", appUid);
+        HiAudit::GetInstance().WriteEnd("CommonFuseMount", E_PERMISSION_DENIED);
+        return E_PERMISSION_DENIED;
+    }
+    if (CheckUserIdRange(userId) != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseMount", E_USERID_RANGE);
+        return E_USERID_RANGE;
+    }
+    MountNodeInfo matchedConfig;
+    int32_t err = UserPathResolver::MatchFuseMountConfig(userId, callUid, matchedConfig);
+    if (err != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseMount", err);
+        return err;
+    }
+    if (!IsCommonFusePathValid(path, matchedConfig.destPathPrefix)) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseMount", E_PARAMS_INVALID);
+        return E_PARAMS_INVALID;
+    }
+    fuseFd = -1;
+    err = MountManager::GetInstance().CommonFuseMount(userId, path, matchedConfig, fuseFd);
+    HiAudit::GetInstance().WriteEnd("CommonFuseMount", err);
+    if (err == E_OK) {
+        LOGI("[L1:StorageDaemonProvider] CommonFuseMount: <<< EXIT SUCCESS <<< userId=%{public}d, fuseFd=%{public}d",
+            userId, fuseFd);
+    } else {
+        LOGE("[L1:StorageDaemonProvider] CommonFuseMount: <<< EXIT FAILED <<< userId=%{public}d, ret=%{public}d",
+            userId, err);
+    }
+    return err;
+}
+
+int32_t StorageDaemonProvider::CommonFuseUMount(int32_t userId, const std::string &path, int32_t callUid)
+{
+    std::lock_guard<std::mutex> lock(fuseMountMutex_);
+    LOGI("[L1:StorageDaemonProvider] CommonFuseUMount: >>> ENTER <<< userId=%{public}d, path=%{public}s,"
+        "callUid=%{public}d", userId, path.c_str(), callUid);
+    HiAudit::GetInstance().WriteStart("CommonFuseUMount",
+        "userId: " + std::to_string(userId) + " path: " + path + " callUid: " + std::to_string(callUid));
+    auto appUid = IPCSkeleton::GetCallingAppUid();
+    if (appUid != STORAGE_MANAGER_UID) {
+        LOGE("[L1:StorageDaemonProvider] CommonFuseUMount: <<< EXIT FAILED <<< uid=%{public}d is invalid", appUid);
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", E_PERMISSION_DENIED);
+        return E_PERMISSION_DENIED;
+    }
+    if (CheckUserIdRange(userId) != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", E_USERID_RANGE);
+        return E_USERID_RANGE;
+    }
+    MountNodeInfo matchedConfig;
+    int32_t err = UserPathResolver::MatchFuseMountConfig(userId, callUid, matchedConfig);
+    if (err != E_OK) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", err);
+        return err;
+    }
+    if (!IsCommonFusePathValid(path, matchedConfig.destPathPrefix)) {
+        HiAudit::GetInstance().WriteEnd("CommonFuseUMount", E_PARAMS_INVALID);
+        return E_PARAMS_INVALID;
+    }
+    err = MountManager::GetInstance().CommonFuseUMount(userId, path);
+    HiAudit::GetInstance().WriteEnd("CommonFuseUMount", err);
+    if (err == E_OK) {
+        LOGI("[L1:StorageDaemonProvider] CommonFuseUMount: <<< EXIT SUCCESS <<< userId=%{public}d", userId);
+    } else {
+        LOGE("[L1:StorageDaemonProvider] CommonFuseUMount: <<< EXIT FAILED <<< userId=%{public}d, ret=%{public}d",
+            userId, err);
+    }
+    return err;
+}
+
 int32_t StorageDaemonProvider::IsFileOccupied(const std::string &path,
                                               const std::vector<std::string> &inputList,
                                               std::vector<std::string> &outputList,

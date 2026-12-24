@@ -46,6 +46,9 @@ struct MountNodeInfo {
     std::string fsType;
     unsigned long mountFlags;
     std::string data;
+    std::string uid;
+    std::string destPathPrefix;
+    std::string mountOpt;
 
     // 可选参数
     bool createDstPath = false;
@@ -56,7 +59,7 @@ struct MountNodeInfo {
     int32_t MountDir(const std::string &src, const std::string &dst) const;
     bool HasNoReturnOption() const;
 };
-void from_json(const nlohmann::json &j, MountNodeInfo &mountNodeInfo);
+void from_json(const nlohmann::json &body, MountNodeInfo &mountNodeInfo);
 
 template <typename T>
 class InfoList final {
@@ -76,6 +79,8 @@ public:
     static int32_t GetVirtualPath(int32_t userId, std::vector<DirInfo> &dirInfoList);
     static int32_t GetAppDataMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList);
     static int32_t GetHmdfsMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList);
+    static int32_t GetFuseMountNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList);
+    static int32_t MatchFuseMountConfig(int32_t userId, int32_t callUid, MountNodeInfo &matchedConfig);
     static int32_t GetAppDataMountStartupNodeList(int32_t userId, std::vector<MountNodeInfo> &mountNodeList);
 
 private:

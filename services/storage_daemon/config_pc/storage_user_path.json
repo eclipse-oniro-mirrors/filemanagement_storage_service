@@ -841,6 +841,12 @@
             "gid": 0
         },
         {
+            "path": "/mnt/data/<userId>/common_fuse",
+            "mode": "0711",
+            "uid": 0,
+            "gid": 0
+        },
+        {
             "path": "/mnt/data/<userId>/userExternal",
             "mode": "02771",
             "uid": 1006,
@@ -865,16 +871,22 @@
             "gid": 6161
         },
         {
-          "path": "/mnt/data/<userId>/udmf_fuse",
-          "mode": "0771",
-          "uid": 3012,
-          "gid": 3012
+            "path": "/mnt/data/<userId>/udmf_fuse",
+            "mode": "0771",
+            "uid": 3012,
+            "gid": 3012
         },
         {
-          "path": "/mnt/data/<userId>/clipboard_fuse",
-          "mode": "0771",
-          "uid": 3816,
-          "gid": 3816
+            "path": "/mnt/data/<userId>/clipboard_fuse",
+            "mode": "0771",
+            "uid": 3816,
+            "gid": 3816
+        },
+        {
+            "path": "/mnt/data/<userId>/common_fuse/anco_fuse",
+            "mode": "0711",
+            "uid": 5557,
+            "gid": 5557
         }
     ],
     "virtual": [

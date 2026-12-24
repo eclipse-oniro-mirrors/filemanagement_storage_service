@@ -173,3 +173,20 @@ int32_t MountManager::UMountUdmfClipFuse(int32_t userId, const std::string &path
     }
     return IMountManagerMoc::mountManagerMoc->UMountUdmfClipFuse(userId, path);
 }
+
+int32_t MountManager::CommonFuseMount(int32_t userId, const std::string &path,
+    const MountNodeInfo &config, int32_t &fuseFd)
+{
+    if (IMountManagerMoc::mountManagerMoc == nullptr) {
+        return -1;
+    }
+    return IMountManagerMoc::mountManagerMoc->CommonFuseMount(userId, path, config, fuseFd);
+}
+
+int32_t MountManager::CommonFuseUMount(int32_t userId, const std::string &path)
+{
+    if (IMountManagerMoc::mountManagerMoc == nullptr) {
+        return -1;
+    }
+    return IMountManagerMoc::mountManagerMoc->CommonFuseUMount(userId, path);
+}

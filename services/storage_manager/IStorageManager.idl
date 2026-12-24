@@ -105,5 +105,7 @@ interface OHOS.StorageManager.IStorageManager {
     [ipccode 260] void SetDirEncryptionPolicyWithKeyDesc([in] String dirPath, [in] unsigned int level, [in] String keyDesc);
     [ipccode 120] void DecryptEl5UserKey([in] unsigned int userId, [in] unsigned char[] token,
                                          [in] unsigned char[] secret);
+    [ipccode 121] void CommonFuseMount([in] int userId, [in] String path, [out] FileDescriptor fuseFd);
+    [ipccode 122] void CommonFuseUMount([in] int userId, [in] String path);
 
 }
