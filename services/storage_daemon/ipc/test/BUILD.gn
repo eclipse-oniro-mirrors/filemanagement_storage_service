@@ -291,10 +291,60 @@ ohos_unittest("storage_daemon_provider_test") {
   use_exceptions = true
 }
 
+ohos_unittest("storage_manager_client_test") {
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    integer_overflow = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+    blocklist = "${storage_service_path}/cfi_blocklist.txt"
+  }
+  module_out_path = "storage_service/storage_service/storage_daemon"
+
+  defines = [
+    "STORAGE_LOG_TAG = \"StorageDaemon\"",
+    "LOG_DOMAIN = 0xD004301",
+    "private = public",
+  ]
+
+  include_dirs = [
+    "${storage_daemon_path}/include",
+    "${storage_daemon_path}/utils",
+    "${storage_interface_path}/innerkits/storage_manager/native",
+    "${storage_service_common_path}/include",
+  ]
+
+  sources = [
+    "${storage_daemon_path}/ipc/src/storage_manager_client.cpp",
+    "${storage_daemon_path}/ipc/test/storage_manager_client_test.cpp",
+  ]
+
+  deps = [
+    "${storage_daemon_path}:storage_common_utils",
+    "${storage_daemon_path}:storage_daemon_ipc",
+    "${storage_interface_path}/innerkits/storage_manager/native:storage_manager_sa_proxy",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+    "init:libbegetutil",
+    "ipc:ipc_single",
+    "samgr:samgr_proxy",
+  ]
+
+  cflags_cc = [ "--coverage" ]
+  ldflags = [ "--coverage" ]
+}
+
 group("storage_daemon_ipc_test") {
   testonly = true
   deps = [
     ":storage_daemon_test",
     ":storage_daemon_provider_test",
+    ":storage_manager_client_test",
   ]
 }
