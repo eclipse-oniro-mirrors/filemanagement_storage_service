@@ -194,5 +194,13 @@ int GetDvdConfiguration(int fd, int &dvdMedia)
     }
     return IDiskUtilMoc::diskUtilMoc->GetDvdConfiguration(fd, dvdMedia);
 }
+
+int32_t GetDiscCloseStatusByType(const std::string &diskPath, const std::string &discType)
+{
+    if (IDiskUtilMoc::diskUtilMoc == nullptr) {
+        return 0;
+    }
+    return IDiskUtilMoc::diskUtilMoc->GetDiscCloseStatusByType(diskPath, discType);
+}
 }
 }

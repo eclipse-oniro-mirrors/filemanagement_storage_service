@@ -52,6 +52,7 @@ int SendScsiCmdByPath(const std::string &diskPath, uint8_t *cdb, int cdbLen, uin
 int ReadDiscInfo(const std::string &diskPath, int32_t cmdIndex, uint8_t *buf, int len);
 int ReadConfiguration(const std::string &diskPath, uint8_t *buf, int len);
 int IsBlankCD(const std::string &diskPath, bool &isBlankCD);
+int32_t GetDiscCloseStatusByType(const std::string &diskPath, const std::string &discType);
 int IsExistCD(const std::string &diskPath, bool &isExistCD);
 int GetCDStatus(const char *device, int &status);
 int GetCdTotalCapacity(int fd, int64_t &cdTotalCapacity);

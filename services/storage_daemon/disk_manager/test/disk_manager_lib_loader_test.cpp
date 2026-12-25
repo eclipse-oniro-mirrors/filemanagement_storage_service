@@ -158,6 +158,12 @@ int32_t StubGetCapacity(const std::string &, int64_t &totalSize, int64_t &freeSi
     return g_stubRet;
 }
 
+int32_t StubCheckBurnSpaceAndFileSize(const std::string &, const BurnOptions &, const std::vector<std::string> &)
+{
+    g_lastApiCall = "CheckBurnSpaceAndFileSize";
+    return g_stubRet;
+}
+
 uint64_t StubGetDiskPowerCycleCount(const std::string &)
 {
     g_lastApiCall = "GetDiskPowerCycleCount";
@@ -284,6 +290,7 @@ extern "C" const OHOS::StorageDaemon::DiskMgrApi *DiskMgrGetApi(void)
         StubValidateBurnOptions,
         StubGetVolumeOpProcess,
         StubGetCapacity,
+        StubCheckBurnSpaceAndFileSize,
         StubGetDiskPowerCycleCount,
         StubGetDiskPowerOnHours,
         StubMountVolume,
@@ -393,6 +400,17 @@ HWTEST_F(DiskManagerLibLoaderTest, GetCapacity_DlopenFailed, TestSize.Level1)
     GTEST_LOG_(INFO) << "GetCapacity_DlopenFailed end";
 }
 
+HWTEST_F(DiskManagerLibLoaderTest, CheckBurnSpaceAndFileSize_DlopenFailed, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "CheckBurnSpaceAndFileSize_DlopenFailed start";
+    auto &loader = DiskManagerLibLoader::GetInstance();
+    BurnOptions opts;
+    std::vector<std::string> fileList;
+    int32_t ret = loader.CheckBurnSpaceAndFileSize("/dev/sda", opts, fileList);
+    EXPECT_EQ(ret, OHOS::E_NOT_SUPPORT);
+    GTEST_LOG_(INFO) << "CheckBurnSpaceAndFileSize_DlopenFailed end";
+}
+
 HWTEST_F(DiskManagerLibLoaderTest, ParseBurnOptions_DlopenFailed, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "ParseBurnOptions_DlopenFailed start";
@@ -441,6 +459,7 @@ HWTEST_F(DiskManagerLibLoaderTest, AllWrappers_NotLoaded_ReturnNotSupport, TestS
     std::string type;
     std::string label;
     std::vector<std::string> cmd;
+    std::vector<std::string> fileList;
     std::vector<OHOS::DiskManager::BlockInfo> blocks;
 
     EXPECT_EQ(loader.QueryUsbIsInUse("/dev/sda1", isInUse), OHOS::E_NOT_SUPPORT);
@@ -459,6 +478,7 @@ HWTEST_F(DiskManagerLibLoaderTest, AllWrappers_NotLoaded_ReturnNotSupport, TestS
     EXPECT_EQ(loader.ValidateBurnOptions(opts), OHOS::E_NOT_SUPPORT);
     EXPECT_EQ(loader.GetVolumeOpProcess("vol-1", progressPct), OHOS::E_NOT_SUPPORT);
     EXPECT_EQ(loader.GetCapacity("/dev/sr0", totalSize, freeSize), OHOS::E_NOT_SUPPORT);
+    EXPECT_EQ(loader.CheckBurnSpaceAndFileSize("/dev/sr0", opts, fileList), OHOS::E_NOT_SUPPORT);
     EXPECT_EQ(loader.GetDiskPowerCycleCount("sda"), 0U);
     EXPECT_EQ(loader.GetDiskPowerOnHours("sda"), 0U);
     EXPECT_EQ(loader.MountVolume("/dev/sda1", "/mnt/usb", "vfat", 0, ""), OHOS::E_NOT_SUPPORT);
@@ -589,6 +609,7 @@ HWTEST_F(DiskManagerLibLoaderTest, AllWrappers_DispatchToApiTable, TestSize.Leve
     std::string type;
     std::string label;
     std::vector<std::string> cmd;
+    std::vector<std::string> fileList;
 
     EXPECT_EQ(loader.QueryUsbIsInUse("/dev/sda1", isInUse), SENTRY_I32);
     EXPECT_STREQ(g_lastApiCall, "QueryUsbIsInUse");
@@ -629,6 +650,8 @@ HWTEST_F(DiskManagerLibLoaderTest, AllWrappers_DispatchToApiTable, TestSize.Leve
     EXPECT_STREQ(g_lastApiCall, "GetCapacity");
     EXPECT_EQ(totalSize, 111);
     EXPECT_EQ(freeSize, 222);
+    EXPECT_EQ(loader.CheckBurnSpaceAndFileSize("/dev/sr0", opts, fileList), SENTRY_I32);
+    EXPECT_STREQ(g_lastApiCall, "CheckBurnSpaceAndFileSize");
     EXPECT_EQ(loader.GetDiskPowerCycleCount("sda"), SENTRY_U64);
     EXPECT_STREQ(g_lastApiCall, "GetDiskPowerCycleCount");
     EXPECT_EQ(loader.GetDiskPowerOnHours("sda"), SENTRY_U64);
