@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include <climits>
 #include <cstring>
 #include <gmock/gmock.h>
@@ -982,5 +983,176 @@ HWTEST_F(IsoOperatorTest, IsoOperator_DoVerifyBurnData_Success, TestSize.Level1)
     EXPECT_CALL(*fileUtilMoc_, RmDirRecurse(_)).WillRepeatedly(Return(true));
     EXPECT_NE(op.DoVerifyBurnData("/dev/block/sr0", opts, true), E_OK);
 }
+/*
+ * @tc.name: IsoOperator_DoCDBurn_CloseDiscEmpty_001
+ * @tc.desc: Verify DoCDBurn omits -multi when close disc is enabled on empty disc.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(IsoOperatorTest, IsoOperator_DoCDBurn_CloseDiscEmpty_001, TestSize.Level1)
+{
+    IsoOperator op;
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    opts.burnPath = "/data/burn";
+    opts.diskName = "MYDISC";
+    opts.burnSpeed = "1";
+    std::vector<std::string> capturedCmd;
+    EXPECT_CALL(*diskUtilMoc_, CleanTempDirectory())
+        .WillOnce(Return(E_OK)).WillOnce(Return(E_OK)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, IsDir(_)).WillOnce(Return(false));
+    EXPECT_CALL(*fileUtilMoc_, MkDir(_, _)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, ForkExec(_, _, _))
+        .WillOnce(Return(E_OK))
+        .WillOnce(Invoke([&capturedCmd](std::vector<std::string> &cmd, std::vector<std::string> *, int *) {
+            capturedCmd = cmd;
+            return E_OK;
+        }));
+    EXPECT_EQ(op.DoCDBurn("/dev/sr0", opts, true, ""), E_OK);
+    EXPECT_EQ(std::find(capturedCmd.begin(), capturedCmd.end(), "-multi"), capturedCmd.end());
+    EXPECT_NE(std::find(capturedCmd.begin(), capturedCmd.end(), "-data"), capturedCmd.end());
+}
+
+/*
+ * @tc.name: IsoOperator_DoCDBurn_CloseDiscNotEmpty_001
+ * @tc.desc: Verify DoCDBurn keeps -tao and omits -multi when close disc is enabled on non-empty disc.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(IsoOperatorTest, IsoOperator_DoCDBurn_CloseDiscNotEmpty_001, TestSize.Level1)
+{
+    IsoOperator op;
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    opts.burnPath = "/data/burn";
+    opts.diskName = "MYDISC";
+    opts.burnSpeed = "1";
+    std::vector<std::string> capturedCmd;
+    EXPECT_CALL(*diskUtilMoc_, CleanTempDirectory())
+        .WillOnce(Return(E_OK)).WillOnce(Return(E_OK)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, IsDir(_)).WillOnce(Return(false));
+    EXPECT_CALL(*fileUtilMoc_, MkDir(_, _)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, ForkExec(_, _, _))
+        .WillOnce(Return(E_OK))
+        .WillOnce(Invoke([&capturedCmd](std::vector<std::string> &cmd, std::vector<std::string> *, int *) {
+            capturedCmd = cmd;
+            return E_OK;
+        }));
+    EXPECT_EQ(op.DoCDBurn("/dev/sr0", opts, false, "0,0"), E_OK);
+    EXPECT_NE(std::find(capturedCmd.begin(), capturedCmd.end(), "-tao"), capturedCmd.end());
+    EXPECT_EQ(std::find(capturedCmd.begin(), capturedCmd.end(), "-multi"), capturedCmd.end());
+}
+
+/*
+ * @tc.name: IsoOperator_DoCDBurn_CloseDiscIsoImage_001
+ * @tc.desc: Verify DoCDBurn omits -multi when close disc is enabled for ISO image.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(IsoOperatorTest, IsoOperator_DoCDBurn_CloseDiscIsoImage_001, TestSize.Level1)
+{
+    IsoOperator op;
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    opts.isIsoImage = true;
+    opts.burnPath = "/data/image.iso";
+    opts.burnSpeed = "1";
+    std::vector<std::string> capturedCmd;
+    EXPECT_CALL(*diskUtilMoc_, CleanTempDirectory())
+        .WillOnce(Return(E_OK)).WillOnce(Return(E_OK)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, IsDir(_)).WillOnce(Return(false));
+    EXPECT_CALL(*fileUtilMoc_, MkDir(_, _)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, ForkExec(_, _, _))
+        .WillOnce(Invoke([&capturedCmd](std::vector<std::string> &cmd, std::vector<std::string> *, int *) {
+            capturedCmd = cmd;
+            return E_OK;
+        }));
+    EXPECT_EQ(op.DoCDBurn("/dev/sr0", opts, true, ""), E_OK);
+    EXPECT_EQ(std::find(capturedCmd.begin(), capturedCmd.end(), "-multi"), capturedCmd.end());
+    EXPECT_NE(std::find(capturedCmd.begin(), capturedCmd.end(), opts.burnPath), capturedCmd.end());
+}
+
+/*
+ * @tc.name: IsoOperator_DoDVDBurn_CloseDiscEmpty_001
+ * @tc.desc: Verify DoDVDBurn adds -dvd-compat with -Z when close disc is enabled on empty disc.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(IsoOperatorTest, IsoOperator_DoDVDBurn_CloseDiscEmpty_001, TestSize.Level1)
+{
+    IsoOperator op;
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    opts.burnPath = "/data/burn";
+    opts.diskName = "MYDISC";
+    opts.burnSpeed = "1";
+    std::vector<std::string> capturedCmd;
+    EXPECT_CALL(*diskUtilMoc_, CleanTempDirectory())
+        .WillOnce(Return(E_OK)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, ForkExec(_, _, _))
+        .WillOnce(Invoke([&capturedCmd](std::vector<std::string> &cmd, std::vector<std::string> *, int *) {
+            capturedCmd = cmd;
+            return E_OK;
+        }));
+    EXPECT_EQ(op.DoDVDBurn("/dev/sr0", opts, true), E_OK);
+    EXPECT_NE(std::find(capturedCmd.begin(), capturedCmd.end(), "-dvd-compat"), capturedCmd.end());
+    EXPECT_NE(std::find(capturedCmd.begin(), capturedCmd.end(), "-Z"), capturedCmd.end());
+}
+
+/*
+ * @tc.name: IsoOperator_DoDVDBurn_CloseDiscNotEmpty_001
+ * @tc.desc: Verify DoDVDBurn adds -dvd-compat with -M when close disc is enabled on non-empty disc.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(IsoOperatorTest, IsoOperator_DoDVDBurn_CloseDiscNotEmpty_001, TestSize.Level1)
+{
+    IsoOperator op;
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    opts.burnPath = "/data/burn";
+    opts.diskName = "MYDISC";
+    opts.burnSpeed = "1";
+    std::vector<std::string> capturedCmd;
+    EXPECT_CALL(*diskUtilMoc_, CleanTempDirectory())
+        .WillOnce(Return(E_OK)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, ForkExec(_, _, _))
+        .WillOnce(Invoke([&capturedCmd](std::vector<std::string> &cmd, std::vector<std::string> *, int *) {
+            capturedCmd = cmd;
+            return E_OK;
+        }));
+    EXPECT_EQ(op.DoDVDBurn("/dev/sr0", opts, false), E_OK);
+    EXPECT_NE(std::find(capturedCmd.begin(), capturedCmd.end(), "-dvd-compat"), capturedCmd.end());
+    EXPECT_NE(std::find(capturedCmd.begin(), capturedCmd.end(), "-M"), capturedCmd.end());
+}
+
+/*
+ * @tc.name: IsoOperator_DoDVDBurn_CloseDiscIsoImage_001
+ * @tc.desc: Verify DoDVDBurn adds -dvd-compat with -Z when close disc is enabled for ISO image.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(IsoOperatorTest, IsoOperator_DoDVDBurn_CloseDiscIsoImage_001, TestSize.Level1)
+{
+    IsoOperator op;
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    opts.isIsoImage = true;
+    opts.burnPath = "/data/image.iso";
+    opts.burnSpeed = "1";
+    std::vector<std::string> capturedCmd;
+    EXPECT_CALL(*diskUtilMoc_, CleanTempDirectory())
+        .WillOnce(Return(E_OK)).WillOnce(Return(E_OK));
+    EXPECT_CALL(*fileUtilMoc_, ForkExec(_, _, _))
+        .WillOnce(Invoke([&capturedCmd](std::vector<std::string> &cmd, std::vector<std::string> *, int *) {
+            capturedCmd = cmd;
+            return E_OK;
+        }));
+    EXPECT_EQ(op.DoDVDBurn("/dev/sr0", opts, true), E_OK);
+    EXPECT_NE(std::find(capturedCmd.begin(), capturedCmd.end(), "-dvd-compat"), capturedCmd.end());
+    EXPECT_NE(std::find(capturedCmd.begin(), capturedCmd.end(), "/dev/sr0=/data/image.iso"),
+        capturedCmd.end());
+}
+
 } // namespace StorageDaemon
 } // namespace OHOS

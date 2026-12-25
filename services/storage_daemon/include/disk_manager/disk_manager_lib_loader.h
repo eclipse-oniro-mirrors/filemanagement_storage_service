@@ -52,7 +52,7 @@ public:
     int32_t ValidateBurnOptions(const BurnOptions &options);
     int32_t GetVolumeOpProcess(const std::string &volId, int32_t &progressPct);
     int32_t GetCapacity(const std::string &devPath, int64_t &totalSize, int64_t &freeSize);
-    int32_t CheckBurnSpaceAndFileSize(const std::string &devPath, const BurnOptions &burnOptions,
+    int32_t CheckBurnSealAndSpace(const std::string &devPath, const BurnOptions &burnOptions,
         const std::vector<std::string> &burnFileList);
     uint64_t GetDiskPowerCycleCount(const std::string &devName);
     uint64_t GetDiskPowerOnHours(const std::string &devName);

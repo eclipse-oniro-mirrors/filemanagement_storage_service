@@ -36,6 +36,7 @@ constexpr const char* VERIFY_MOUNT_PATH = "/mnt/data/burn_verify_mount";
 constexpr int32_t E_VERIFY_BURN_DATA_FAILED = 13600030;
 constexpr int32_t BURN_VERIFY_START_PROGRESS = 101;
 constexpr mode_t DEFAULT_DIR_PERMISSIONS = 0755;
+using Cmds = std::vector<std::string>;
 
 static bool OutputContains(const std::vector<std::string> &output, const std::string &pattern)
 {
@@ -225,12 +226,15 @@ int32_t IsoOperator::DoCDBurn(const std::string &devPath,
     std::vector<std::string> output;
     if (!burnOptions.isIsoImage) {
         if (isDiskEmpty) {
-            cmd = {"wodim", "-v", "dev=" + devPath, "-multi", "-data", speedOpt, MID_PATH};
+            cmd = burnOptions.isCloseDisc ? Cmds{"wodim", "-v", "dev=" + devPath, "-data", speedOpt, MID_PATH}
+                : Cmds{"wodim", "-v", "dev=" + devPath, "-multi", "-data", speedOpt, MID_PATH};
         } else {
-            cmd = {"wodim", "-v", "dev=" + devPath, "-tao", "-multi", "-data", speedOpt, MID_PATH};
+            cmd = burnOptions.isCloseDisc ? Cmds{"wodim", "-v", "dev=" + devPath, "-tao", "-data", speedOpt, MID_PATH}
+                : Cmds{"wodim", "-v", "dev=" + devPath, "-tao", "-multi", "-data", speedOpt, MID_PATH};
         }
     } else {
-        cmd = {"wodim", "-v", "dev=" + devPath, "-multi", "-data", speedOpt, burnOptions.burnPath};
+        cmd = burnOptions.isCloseDisc ? Cmds{"wodim", "-v", "dev=" + devPath, "-data", speedOpt, burnOptions.burnPath}
+            : Cmds{"wodim", "-v", "dev=" + devPath, "-multi", "-data", speedOpt, burnOptions.burnPath};
     }
     err = ForkExec(cmd, &output);
     for (const auto& s : output) {
@@ -267,15 +271,22 @@ int32_t IsoOperator::DoDVDBurn(const std::string &devPath, const BurnOptions &bu
     std::vector<std::string> output;
     if (!burnOptions.isIsoImage) {
         if (isDiskEmpty) {
-            cmd = {"growisofs", speedOpt, "-Z", devPath,
-                   "-J", "-r", "-D", "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath};
+            cmd = burnOptions.isCloseDisc
+                ? Cmds{"growisofs", speedOpt, "-dvd-compat", "-Z", devPath, "-J", "-r", "-D",
+                    "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath}
+                : Cmds{"growisofs", speedOpt, "-Z", devPath, "-J", "-r", "-D",
+                    "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath};
         } else {
-            cmd = {"growisofs", speedOpt, "-M", devPath,
-                   "-J", "-r", "-D", "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath};
+            cmd = burnOptions.isCloseDisc
+                ? Cmds{"growisofs", speedOpt, "-dvd-compat", "-M", devPath, "-J", "-r", "-D",
+                    "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath}
+                : Cmds{"growisofs", speedOpt, "-M", devPath, "-J", "-r", "-D",
+                    "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath};
         }
     } else {
         std::string isoBurnPath = devPath + "=" + burnOptions.burnPath;
-        cmd = {"growisofs", speedOpt, "-Z", isoBurnPath};
+        cmd = burnOptions.isCloseDisc ? Cmds{"growisofs", speedOpt, "-dvd-compat", "-Z", isoBurnPath}
+            : Cmds{"growisofs", speedOpt, "-Z", isoBurnPath};
     }
     err = ForkExec(cmd, &output);
     for (const auto& s : output) {
