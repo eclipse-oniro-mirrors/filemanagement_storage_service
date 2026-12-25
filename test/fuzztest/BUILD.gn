@@ -61,6 +61,8 @@ group("storage_manager_provider_fuzztest") {
     "storagemanagerproviderumountclouddiskfuse_fuzzer:fuzztest",
     "storagemanagerprovidermountudmfclipfuse_fuzzer:fuzztest",
     "storagemanagerproviderumountudmfclipfuse_fuzzer:fuzztest",
+    "storagemanagerprovidermountcommonfuse_fuzzer:fuzztest",
+    "storagemanagerproviderumountcommonfuse_fuzzer:fuzztest",
   ]
 }
 
@@ -121,6 +123,8 @@ group("storage_daemon_provider_fuzztest") {
     "storagedaemonproviderumountclouddiskfuse_fuzzer:fuzztest",
     "storagedaemonprovidermountudmfclipfuse_fuzzer:fuzztest",
     "storagedaemonproviderumountudmfclipfuse_fuzzer:fuzztest",
+    "storagedaemonprovidermountcommonfuse_fuzzer:fuzztest",
+    "storagedaemonproviderumountcommonfuse_fuzzer:fuzztest",
   ]
 }
 
