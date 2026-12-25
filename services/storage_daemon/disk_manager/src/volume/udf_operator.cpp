@@ -36,6 +36,7 @@ constexpr const char* VERIFY_MOUNT_PATH = "/mnt/data/burn_verify_mount";
 constexpr int32_t E_VERIFY_BURN_DATA_FAILED = 13600030;
 constexpr int32_t BURN_VERIFY_START_PROGRESS = 101;
 constexpr mode_t DEFAULT_DIR_PERMISSIONS = 0755;
+using Cmds = std::vector<std::string>;
 
 static bool OutputContains(const std::vector<std::string> &output, const std::string &pattern)
 {
@@ -225,13 +226,15 @@ int32_t UdfOperator::DoCDBurn(const std::string &devPath,
     std::vector<std::string> output;
     if (!burnOptions.isIsoImage) {
         if (isDiskEmpty) {
-            cmd = {"wodim", "-v", "dev=" + devPath, "-multi", "-data", speedOpt, MID_PATH};
+            cmd = burnOptions.isCloseDisc ? Cmds{"wodim", "-v", "dev=" + devPath, "-data", speedOpt, MID_PATH}
+                : Cmds{"wodim", "-v", "dev=" + devPath, "-multi", "-data", speedOpt, MID_PATH};
         } else {
-            cmd = {"wodim", "-v", "dev=" + devPath, "-tao", "-multi", "-data", speedOpt, MID_PATH};
+            cmd = burnOptions.isCloseDisc ? Cmds{"wodim", "-v", "dev=" + devPath, "-tao", "-data", speedOpt, MID_PATH}
+                : Cmds{"wodim", "-v", "dev=" + devPath, "-tao", "-multi", "-data", speedOpt, MID_PATH};
         }
     } else {
-        cmd = {"wodim", "-v", "dev=" + devPath,
-               "-multi", "-data", speedOpt, burnOptions.burnPath};
+        cmd = burnOptions.isCloseDisc ? Cmds{"wodim", "-v", "dev=" + devPath, "-data", speedOpt, burnOptions.burnPath}
+            : Cmds{"wodim", "-v", "dev=" + devPath, "-multi", "-data", speedOpt, burnOptions.burnPath};
     }
     err = ForkExec(cmd, &output);
     for (const auto& s : output) {
@@ -256,7 +259,6 @@ int32_t UdfOperator::DoCDBurn(const std::string &devPath,
 }
 
 int32_t UdfOperator::DoDVDBurn(const std::string &devPath, const BurnOptions &burnOptions, bool isDiskEmpty)
- 
 {
     LOGI("DoDVDBurn: >>> ENTER <<< devPath=%{public}s", devPath.c_str());
     int32_t res = DiskUtils::CleanTempDirectory();
@@ -269,15 +271,23 @@ int32_t UdfOperator::DoDVDBurn(const std::string &devPath, const BurnOptions &bu
     std::vector<std::string> output;
     if (!burnOptions.isIsoImage) {
         if (isDiskEmpty) {
-            cmd = {"growisofs", speedOpt, "-allow-limited-size", "-Z", devPath, "-udf",
-                   "-J", "-r", "-D", "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath};
+            cmd = burnOptions.isCloseDisc
+                ? Cmds{"growisofs", speedOpt, "-allow-limited-size", "-dvd-compat", "-Z", devPath,
+                    "-udf", "-J", "-r", "-D", "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath}
+                : Cmds{"growisofs", speedOpt, "-allow-limited-size", "-Z", devPath,
+                    "-udf", "-J", "-r", "-D", "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath};
         } else {
-            cmd = {"growisofs", speedOpt, "-allow-limited-size", "-M", devPath, "-udf",
-                   "-J", "-r", "-D", "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath};
+            cmd = burnOptions.isCloseDisc
+                ? Cmds{"growisofs", speedOpt, "-allow-limited-size", "-dvd-compat", "-M", devPath,
+                    "-udf", "-J", "-r", "-D", "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath}
+                : Cmds{"growisofs", speedOpt, "-allow-limited-size", "-M", devPath,
+                    "-udf", "-J", "-r", "-D", "-joliet-long", "-V", burnOptions.diskName, burnOptions.burnPath};
         }
     } else {
         std::string isoBurnPath = devPath + "=" + burnOptions.burnPath;
-        cmd = {"growisofs", speedOpt, "-allow-limited-size", "-Z", isoBurnPath};
+        cmd = burnOptions.isCloseDisc
+            ? Cmds{"growisofs", speedOpt, "-allow-limited-size", "-dvd-compat", "-Z", isoBurnPath}
+            : Cmds{"growisofs", speedOpt, "-allow-limited-size", "-Z", isoBurnPath};
     }
     err = ForkExec(cmd, &output);
     for (const auto& s : output) {
@@ -291,7 +301,6 @@ int32_t UdfOperator::DoDVDBurn(const std::string &devPath, const BurnOptions &bu
         LOGE("DoDVDBurn:<<< EXIT FAILED <<< failed for devPath: %{public}s", devPath.c_str());
         return err;
     }
- 
     res = DiskUtils::CleanTempDirectory();
     if (res != E_OK) {
         LOGE("DoDVDBurn: CleanTempDirectory exit failed, non-critical, res=%{public}d", res);

@@ -66,6 +66,7 @@ constexpr int32_t WAIT_THREAD_TIMEOUT_S = 60;
 constexpr int32_t CDB_ALLOCATION_LENGTH_HIGH = 7;
 constexpr int32_t CDB_ALLOCATION_LENGTH_LOW = 8;
 constexpr int32_t READ_DISC_INFO_OPCODE = 0x51;
+constexpr uint8_t DISC_STATUS_RESTRICTED_OVERWRITE = 3;
 constexpr uint8_t GET_CAPACITY_CMD_BUF_LEN = 16;
 constexpr uint8_t GET_CAPACITY_DATA_BUF_LEN = 48;
 constexpr uint8_t GET_DVD_USED_CAPACITY_CMD_LEN = 10;
@@ -95,6 +96,14 @@ const std::map<std::string, std::string> formatTypeMap_ = {
     {"exfat", "mkfs.exfat"},
     {"vfat", "newfs_msdos"},
     {"ext4", "mke2fs"},
+};
+
+static const std::vector<SealCapableEntry> SEAL_CAPABLE_TABLE = {
+    {"CD-R", false, false},
+    {"CD-RW", false, false},
+    {"DVD-R", true, false},
+    {"DVD+R", true, false},
+    {"DVD-RW", false, true},
 };
 
 static std::string TrimString(const std::string &str)
@@ -131,6 +140,10 @@ static bool ParseKeyValuePair(const std::string &key, const std::string &value, 
     }
     if (key == "isIncBurnSupport") {
         options.isIncBurnSupport = (value == "true" || value == "1");
+        return true;
+    }
+    if (key == "isCloseDisc") {
+        options.isCloseDisc = (value == "true" || value == "1");
         return true;
     }
     if (key == "isVerifyBurn") {
@@ -681,6 +694,47 @@ bool IsCDBlank(const std::string &diskPath)
     return isBlank;
 }
 
+static bool IsDiscSealCapable(const std::string &diskPath)
+{
+    LOGI("IsDiscSealCapable: >>> ENTER <<< diskPath=%{public}s", diskPath.c_str());
+    bool isExistCD = false;
+    int existRet = IsExistCD(diskPath, isExistCD);
+    if (existRet != E_OK || !isExistCD) {
+        LOGE("IsDiscSealCapable: disc not exist, ret=%{public}d, isExistCD=%{public}d", existRet, isExistCD);
+        return false;
+    }
+    bool isDiskEmpty = IsCDBlank(diskPath);
+    std::string diskType = GetCDType(diskPath);
+    LOGI("IsDiscSealCapable: diskType=%{public}s, isDiskEmpty=%{public}d", diskType.c_str(), isDiskEmpty);
+    for (const auto &entry : SEAL_CAPABLE_TABLE) {
+        if (diskType != entry.discType) {
+            continue;
+        }
+        if (entry.requireEmpty && !isDiskEmpty) {
+            LOGW("IsDiscSealCapable: disc is not empty, seal not supported, diskType=%{public}s",
+                diskType.c_str());
+            return false;
+        }
+        if (entry.checkRestrictedOverwrite) {
+            uint8_t buf[MAX_BUF] = {0};
+            if (ReadDiscInfo(diskPath, READ_DISC_INFO_OPCODE, buf, sizeof(buf)) != E_OK) {
+                LOGE("IsDiscSealCapable: ReadDiscInfo failed, diskType=%{public}s", diskType.c_str());
+                return false;
+            }
+            uint8_t discStatus = buf[DISC_STATUS_BYTE_INDEX] & DISC_STATUS_MASK;
+            if (discStatus == DISC_STATUS_RESTRICTED_OVERWRITE) {
+                LOGW("IsDiscSealCapable: restricted overwrite not support seal, diskType=%{public}s",
+                    diskType.c_str());
+                return false;
+            }
+        }
+        LOGI("IsDiscSealCapable: <<< EXIT SUCCESS <<< diskType=%{public}s", diskType.c_str());
+        return true;
+    }
+    LOGW("IsDiscSealCapable: disc type not support seal, diskType=%{public}s", diskType.c_str());
+    return false;
+}
+
 int32_t DiskUtils::QueryCDStatus(const std::string &devPath, int32_t &status)
 {
     LOGI("QueryCDStatus: >>> ENTER <<< devPath=%{public}s", devPath.c_str());
@@ -773,10 +827,14 @@ int32_t DiskUtils::PartitionHmfs(const std::string& diskPath)
     return E_OK;
 }
 
-int32_t DiskUtils::CheckBurnSpaceAndFileSize(const std::string &devPath, const BurnOptions &burnOptions,
+int32_t DiskUtils::CheckBurnSealAndSpace(const std::string &devPath, const BurnOptions &burnOptions,
     const std::vector<std::string> &burnFileList)
 {
-    LOGI("CheckBurnSpaceAndFileSize devPath=%{public}s", devPath.c_str());
+    LOGI("CheckBurnSealAndSpace devPath=%{public}s", devPath.c_str());
+    if (burnOptions.isCloseDisc && !IsDiscSealCapable(devPath)) {
+        LOGE("CheckBurnSealAndSpace: seal disc not supported, devPath=%{public}s", devPath.c_str());
+        return E_PARAMS_INVALID;
+    }
     std::vector<std::string> fileList;
     if (burnOptions.isIsoImage) {
         fileList.push_back(burnOptions.burnPath);
@@ -791,7 +849,7 @@ int32_t DiskUtils::CheckBurnSpaceAndFileSize(const std::string &devPath, const B
         }
         burnFileSize += st.st_size;
         if (burnOptions.fsType == "iso9660" && st.st_size > ISO9660_MAX_FILE_SIZE) {
-            LOGE("CheckBurnSpaceAndFileSize: ISO9660 file too large, file=%{public}s size=%{public}" PRId64,
+            LOGE("CheckBurnSealAndSpace: ISO9660 file too large, file=%{public}s size=%{public}" PRId64,
                 file.c_str(), static_cast<int64_t>(st.st_size));
             return E_FILE_TOO_LARGE;
         }
@@ -800,11 +858,11 @@ int32_t DiskUtils::CheckBurnSpaceAndFileSize(const std::string &devPath, const B
     int64_t discFreeSize = 0;
     int32_t ret = GetCapacity(devPath, discTotalSize, discFreeSize);
     if (ret != E_OK) {
-        LOGW("CheckBurnSpaceAndFileSize: GetCapacity failed, skip space check");
+        LOGW("CheckBurnSealAndSpace: GetCapacity failed, skip space check");
         return E_OK;
     }
     if (burnFileSize > discFreeSize) {
-        LOGE("CheckBurnSpaceAndFileSize: insufficient space, burnSize=%{public}" PRId64 " freeSize=%{public}" PRId64,
+        LOGE("CheckBurnSealAndSpace: insufficient space, burnSize=%{public}" PRId64 " freeSize=%{public}" PRId64,
             burnFileSize, discFreeSize);
         return E_BURN_NOSPC;
     }

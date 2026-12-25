@@ -3775,10 +3775,10 @@ int32_t StorageDaemonProvider::Burn(const std::string &devPath,
              "<<< EXIT FAILED <<< ret=%{public}d", ret);
         return ReturnWithOpDiag(ret);
     }
-    ret = DiskManagerLibLoader::GetInstance().CheckBurnSpaceAndFileSize(verifiedPath, parsedOptions,
+    ret = DiskManagerLibLoader::GetInstance().CheckBurnSealAndSpace(verifiedPath, parsedOptions,
         cachedBurnFileList_);
     if (ret != E_OK) {
-        LOGE("[L1:StorageDaemonProvider] Burn CheckBurnSpaceAndFileSize: <<< EXIT FAILED <<< ret=%{public}d", ret);
+        LOGE("[L1:StorageDaemonProvider] Burn CheckBurnSealAndSpace: <<< EXIT FAILED <<< ret=%{public}d", ret);
         return ReturnWithOpDiag(ret);
     }
     ret = DiskManagerLibLoader::GetInstance().BurnDisk(verifiedPath, parsedOptions.fsType, parsedOptions);

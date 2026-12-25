@@ -141,6 +141,7 @@ HWTEST_F(ExtDiskMgrApiTest, DiskMgrGetApi_TableComplete, TestSize.Level1)
     EXPECT_NE(api->ValidateBurnOptions, nullptr);
     EXPECT_NE(api->GetVolumeOpProcess, nullptr);
     EXPECT_NE(api->GetCapacity, nullptr);
+    EXPECT_NE(api->CheckBurnSealAndSpace, nullptr);
     EXPECT_NE(api->GetDiskPowerCycleCount, nullptr);
     EXPECT_NE(api->GetDiskPowerOnHours, nullptr);
     EXPECT_NE(api->MountVolume, nullptr);

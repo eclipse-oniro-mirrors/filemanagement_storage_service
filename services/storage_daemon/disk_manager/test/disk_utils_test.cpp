@@ -2134,37 +2134,37 @@ HWTEST_F(ExtDiskUtilsTest, Erase_RewritableMedia, TestSize.Level1)
     IDiskUtilMoc::diskUtilMoc = nullptr;
 }
 
-HWTEST_F(ExtDiskUtilsTest, CheckBurnSpaceAndFileSize_GetCapacityFail, TestSize.Level1)
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_GetCapacityFail, TestSize.Level1)
 {
     BurnOptions opts;
     opts.isIsoImage = false;
     opts.burnPath = "";
     opts.fsType = "iso9660";
     std::vector<std::string> emptyList;
-    EXPECT_EQ(DiskUtils::CheckBurnSpaceAndFileSize("/dev/sr0", opts, emptyList), E_OK);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
 }
 
-HWTEST_F(ExtDiskUtilsTest, CheckBurnSpaceAndFileSize_IsoStatFail, TestSize.Level1)
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_IsoStatFail, TestSize.Level1)
 {
     BurnOptions opts;
     opts.isIsoImage = true;
     opts.burnPath = "/tmp/nonexistent_iso_file_test";
     opts.fsType = "iso9660";
     std::vector<std::string> emptyList;
-    EXPECT_EQ(DiskUtils::CheckBurnSpaceAndFileSize("/dev/sr0", opts, emptyList), E_OK);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
 }
 
-HWTEST_F(ExtDiskUtilsTest, CheckBurnSpaceAndFileSize_NonIsoEmptyList, TestSize.Level1)
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_NonIsoEmptyList, TestSize.Level1)
 {
     BurnOptions opts;
     opts.isIsoImage = false;
     opts.burnPath = "";
     opts.fsType = "iso9660";
     std::vector<std::string> emptyList;
-    EXPECT_EQ(DiskUtils::CheckBurnSpaceAndFileSize("/dev/sr0", opts, emptyList), E_OK);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
 }
 
-HWTEST_F(ExtDiskUtilsTest, CheckBurnSpaceAndFileSize_NonIsoFileListStatFail, TestSize.Level1)
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_NonIsoFileListStatFail, TestSize.Level1)
 {
     BurnOptions opts;
     opts.isIsoImage = false;
@@ -2173,7 +2173,7 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSpaceAndFileSize_NonIsoFileListStatFail, Tes
     std::vector<std::string> fileList;
     fileList.push_back("/tmp/nonexistent_file_1");
     fileList.push_back("/tmp/nonexistent_file_2");
-    EXPECT_EQ(DiskUtils::CheckBurnSpaceAndFileSize("/dev/sr0", opts, fileList), E_OK);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, fileList), E_OK);
 }
 
 HWTEST_F(ExtDiskUtilsTest, Erase_DvdPlusRw, TestSize.Level1)
@@ -2201,6 +2201,387 @@ HWTEST_F(ExtDiskUtilsTest, Erase_OtherRwType, TestSize.Level1)
     EXPECT_CALL(*moc, GetCDType(_)).WillOnce(Return("BD-RE"));
     EXPECT_EQ(DiskUtils::Erase("/dev/sr0"), 13601831);
     IDiskUtilMoc::diskUtilMoc = nullptr;
+}
+
+namespace {
+constexpr int64_t UT_ISO9660_MAX_FILE_SIZE = 4LL * 1024 * 1024 * 1024;
+constexpr int64_t UT_ISO9660_OVER_LIMIT_FILE_SIZE = UT_ISO9660_MAX_FILE_SIZE + 1;
+constexpr int32_t UT_E_FILE_TOO_LARGE = 13601807;
+constexpr uint8_t UT_DISC_STATUS_BLANK = 0;
+constexpr uint8_t UT_DISC_STATUS_NOT_BLANK = 1;
+constexpr uint8_t UT_DISC_STATUS_RESTRICTED_OVERWRITE = 3;
+constexpr mode_t UT_TEMP_DIR_MODE = 0755;
+constexpr mode_t UT_TEMP_FILE_MODE = 0600;
+constexpr int64_t UT_TEST_FILE_SIZE_EMPTY = 0;
+constexpr int64_t UT_TEST_FILE_SIZE_SMALL = 100;
+constexpr int64_t UT_TEST_FILE_SIZE_LARGE = 1024;
+constexpr int64_t UT_TEST_CAPACITY_SMALL = 512;
+constexpr int64_t UT_TEST_CAPACITY_DEFAULT = 1024;
+
+auto UtMakeReadDiscInfo(uint8_t status)
+{
+    return [status](const std::string &, int32_t, uint8_t *buf, int) -> int {
+        if (buf != nullptr) {
+            buf[DISC_STATUS_BYTE_INDEX] = status & DISC_STATUS_MASK;
+        }
+        return E_OK;
+    };
+}
+
+auto UtMakeExistCd(bool exist, int ret)
+{
+    return [exist, ret](const std::string &, bool &isExistCD) -> int {
+        isExistCD = exist;
+        return ret;
+    };
+}
+
+std::string UtCreateFile(const std::string &name, int64_t size)
+{
+    (void)mkdir("/data/local/vol_tmp", UT_TEMP_DIR_MODE);
+    std::string path = "/data/local/vol_tmp/" + name + "_" + std::to_string(getpid());
+    int fd = open(path.c_str(), O_RDWR | O_CREAT | O_TRUNC, UT_TEMP_FILE_MODE);
+    if (fd < 0) {
+        return "";
+    }
+    int ret = ftruncate(fd, static_cast<off_t>(size));
+    close(fd);
+    if (ret != 0) {
+        unlink(path.c_str());
+        return "";
+    }
+    return path;
+}
+
+void UtSetupCdCapacityMocks(const std::shared_ptr<DiskUtilMoc> &moc, int64_t totalSize)
+{
+    EXPECT_CALL(*moc, GetCDType(_)).WillRepeatedly(Return("CD-R"));
+    EXPECT_CALL(*moc, ReadDiscInfo(_, _, _, _))
+        .WillRepeatedly(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_BLANK)));
+    EXPECT_CALL(*moc, GetCdTotalCapacity(_, _)).WillOnce(
+        Invoke([totalSize](int, int64_t &capacity) {
+            capacity = totalSize;
+            return E_OK;
+        }));
+    EXPECT_CALL(*moc, GetDiscUsedCapacity(_, _, _)).WillOnce(
+        Invoke([](int, int64_t, int64_t &usedSize) {
+            usedSize = UT_TEST_FILE_SIZE_EMPTY;
+            return E_OK;
+        }));
+}
+} // namespace
+
+/*
+ * @tc.name: ParseBurnOptions_001
+ * @tc.desc: Verify ParseBurnOptions parses isCloseDisc values true/1/false.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, ParseBurnOptions_001, TestSize.Level2)
+{
+    const std::string base = "diskName=test\nburnPath=/data/a\nfsType=iso9660\n";
+    BurnOptions opts;
+    EXPECT_EQ(ParseBurnOptions(base + "isCloseDisc=true", opts), E_OK);
+    EXPECT_TRUE(opts.isCloseDisc);
+    BurnOptions optsOne;
+    EXPECT_EQ(ParseBurnOptions(base + "isCloseDisc=1", optsOne), E_OK);
+    EXPECT_TRUE(optsOne.isCloseDisc);
+    BurnOptions optsFalse;
+    EXPECT_EQ(ParseBurnOptions(base + "isCloseDisc=false", optsFalse), E_OK);
+    EXPECT_FALSE(optsFalse.isCloseDisc);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_001
+ * @tc.desc: Verify CheckBurnSealAndSpace skips seal check for non-iso existing file with capacity fail.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_001, TestSize.Level1)
+{
+    std::string burnFile = UtCreateFile("ut_burn_001", UT_TEST_FILE_SIZE_EMPTY);
+    ASSERT_FALSE(burnFile.empty());
+    BurnOptions opts;
+    opts.fsType = "iso9660";
+    std::vector<std::string> fileList = {burnFile};
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, fileList), E_OK);
+    unlink(burnFile.c_str());
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_002
+ * @tc.desc: Verify CheckBurnSealAndSpace rejects seal when exist check fails.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_002, TestSize.Level2)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(false, E_ERR)));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_003
+ * @tc.desc: Verify CheckBurnSealAndSpace rejects seal when disc does not exist.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_003, TestSize.Level2)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(false, E_OK)));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_004
+ * @tc.desc: Verify CheckBurnSealAndSpace accepts CD-R seal request.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_004, TestSize.Level1)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(true, E_OK)));
+    EXPECT_CALL(*diskUtilMoc_, GetCDType(_)).WillRepeatedly(Return("CD-R"));
+    EXPECT_CALL(*diskUtilMoc_, ReadDiscInfo(_, _, _, _)).WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_BLANK)));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_005
+ * @tc.desc: Verify CheckBurnSealAndSpace accepts CD-RW seal request.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_005, TestSize.Level1)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(true, E_OK)));
+    EXPECT_CALL(*diskUtilMoc_, GetCDType(_)).WillRepeatedly(Return("CD-RW"));
+    EXPECT_CALL(*diskUtilMoc_, ReadDiscInfo(_, _, _, _)).WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_BLANK)));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_006
+ * @tc.desc: Verify CheckBurnSealAndSpace accepts DVD-R seal request on empty disc.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_006, TestSize.Level1)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(true, E_OK)));
+    EXPECT_CALL(*diskUtilMoc_, GetCDType(_)).WillRepeatedly(Return("DVD-R"));
+    EXPECT_CALL(*diskUtilMoc_, ReadDiscInfo(_, _, _, _)).WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_BLANK)));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_007
+ * @tc.desc: Verify CheckBurnSealAndSpace rejects DVD-R seal request on non-empty disc.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_007, TestSize.Level2)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(true, E_OK)));
+    EXPECT_CALL(*diskUtilMoc_, GetCDType(_)).WillRepeatedly(Return("DVD-R"));
+    EXPECT_CALL(*diskUtilMoc_, ReadDiscInfo(_, _, _, _)).WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_NOT_BLANK)));
+    EXPECT_CALL(*diskUtilMoc_, GetBlkidData(_, _)).WillOnce(Return("iso9660"));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_008
+ * @tc.desc: Verify CheckBurnSealAndSpace rejects DVD-RW restricted overwrite seal request.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_008, TestSize.Level2)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(true, E_OK)));
+    EXPECT_CALL(*diskUtilMoc_, GetCDType(_)).WillRepeatedly(Return("DVD-RW"));
+    EXPECT_CALL(*diskUtilMoc_, ReadDiscInfo(_, _, _, _))
+        .WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_BLANK)))
+        .WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_RESTRICTED_OVERWRITE)));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_009
+ * @tc.desc: Verify CheckBurnSealAndSpace accepts DVD-RW sequential mode seal request.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_009, TestSize.Level1)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(true, E_OK)));
+    EXPECT_CALL(*diskUtilMoc_, GetCDType(_)).WillRepeatedly(Return("DVD-RW"));
+    EXPECT_CALL(*diskUtilMoc_, ReadDiscInfo(_, _, _, _))
+        .WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_BLANK)))
+        .WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_NOT_BLANK)));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_010
+ * @tc.desc: Verify CheckBurnSealAndSpace rejects DVD-RW seal request when ReadDiscInfo fails.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_010, TestSize.Level2)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(true, E_OK)));
+    EXPECT_CALL(*diskUtilMoc_, GetCDType(_)).WillRepeatedly(Return("DVD-RW"));
+    EXPECT_CALL(*diskUtilMoc_, ReadDiscInfo(_, _, _, _))
+        .WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_BLANK)))
+        .WillOnce(Return(E_ERR));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_011
+ * @tc.desc: Verify CheckBurnSealAndSpace rejects seal request for unsupported disc type.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_011, TestSize.Level2)
+{
+    EXPECT_CALL(*diskUtilMoc_, IsExistCD(_, _)).WillOnce(Invoke(UtMakeExistCd(true, E_OK)));
+    EXPECT_CALL(*diskUtilMoc_, GetCDType(_)).WillRepeatedly(Return("BD-RE"));
+    EXPECT_CALL(*diskUtilMoc_, ReadDiscInfo(_, _, _, _)).WillOnce(Invoke(UtMakeReadDiscInfo(UT_DISC_STATUS_BLANK)));
+    BurnOptions opts;
+    opts.isCloseDisc = true;
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_012
+ * @tc.desc: Verify CheckBurnSealAndSpace rejects iso9660 file larger than 4GB.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_012, TestSize.Level2)
+{
+    std::string isoFile = UtCreateFile("ut_big_iso", UT_ISO9660_OVER_LIMIT_FILE_SIZE);
+    ASSERT_FALSE(isoFile.empty());
+    BurnOptions opts;
+    opts.isIsoImage = true;
+    opts.burnPath = isoFile;
+    opts.fsType = "iso9660";
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), UT_E_FILE_TOO_LARGE);
+    unlink(isoFile.c_str());
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_013
+ * @tc.desc: Verify CheckBurnSealAndSpace allows large file when fsType is udf.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_013, TestSize.Level2)
+{
+    std::string isoFile = UtCreateFile("ut_big_udf", UT_ISO9660_OVER_LIMIT_FILE_SIZE);
+    ASSERT_FALSE(isoFile.empty());
+    BurnOptions opts;
+    opts.isIsoImage = true;
+    opts.burnPath = isoFile;
+    opts.fsType = "udf";
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
+    unlink(isoFile.c_str());
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_014
+ * @tc.desc: Verify CheckBurnSealAndSpace returns E_BURN_NOSPC when file size exceeds free size.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_014, TestSize.Level2)
+{
+    std::string devFile = UtCreateFile("ut_dev_014", UT_TEST_FILE_SIZE_EMPTY);
+    std::string burnFile = UtCreateFile("ut_burn_014", UT_TEST_FILE_SIZE_LARGE);
+    ASSERT_FALSE(devFile.empty());
+    ASSERT_FALSE(burnFile.empty());
+    UtSetupCdCapacityMocks(diskUtilMoc_, UT_TEST_CAPACITY_SMALL);
+    BurnOptions opts;
+    opts.fsType = "udf";
+    std::vector<std::string> fileList = {burnFile};
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace(devFile, opts, fileList), E_BURN_NOSPC);
+    unlink(devFile.c_str());
+    unlink(burnFile.c_str());
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_015
+ * @tc.desc: Verify CheckBurnSealAndSpace returns E_OK when file size fits free size.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_015, TestSize.Level1)
+{
+    std::string devFile = UtCreateFile("ut_dev_015", UT_TEST_FILE_SIZE_EMPTY);
+    std::string burnFile = UtCreateFile("ut_burn_015", UT_TEST_FILE_SIZE_SMALL);
+    ASSERT_FALSE(devFile.empty());
+    ASSERT_FALSE(burnFile.empty());
+    UtSetupCdCapacityMocks(diskUtilMoc_, UT_TEST_CAPACITY_DEFAULT);
+    BurnOptions opts;
+    opts.fsType = "udf";
+    std::vector<std::string> fileList = {burnFile};
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace(devFile, opts, fileList), E_OK);
+    unlink(devFile.c_str());
+    unlink(burnFile.c_str());
+}
+
+/*
+ * @tc.name: CheckBurnSealAndSpace_016
+ * @tc.desc: Verify CheckBurnSealAndSpace checks iso image size with available capacity.
+ * @tc.type: FUNC
+ * @tc.require: NA
+ */
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_016, TestSize.Level1)
+{
+    std::string devFile = UtCreateFile("ut_dev_016", UT_TEST_FILE_SIZE_EMPTY);
+    std::string isoFile = UtCreateFile("ut_iso_016", UT_TEST_FILE_SIZE_SMALL);
+    ASSERT_FALSE(devFile.empty());
+    ASSERT_FALSE(isoFile.empty());
+    UtSetupCdCapacityMocks(diskUtilMoc_, UT_TEST_CAPACITY_DEFAULT);
+    BurnOptions opts;
+    opts.isIsoImage = true;
+    opts.burnPath = isoFile;
+    opts.fsType = "iso9660";
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace(devFile, opts, emptyList), E_OK);
+    unlink(devFile.c_str());
+    unlink(isoFile.c_str());
 }
 
 } // namespace StorageDaemon

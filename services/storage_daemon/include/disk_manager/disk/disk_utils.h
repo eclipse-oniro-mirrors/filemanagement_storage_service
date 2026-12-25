@@ -33,9 +33,17 @@ struct BurnOptions {
     std::string burnSpeed;       // 刻录速度（支持2.4等小数倍速，透传给刻录工具）
     bool isIsoImage;             // 是否为ISO镜像文件
     bool isIncBurnSupport;       // 是否支持增量刻录
+    bool isCloseDisc;            // 是否封盘
     bool isVerifyBurn;           // 是否进行数据校验
 
-    BurnOptions() : burnSpeed("1"), isIsoImage(false), isIncBurnSupport(false), isVerifyBurn(false) {}
+    BurnOptions() : burnSpeed("1"), isIsoImage(false), isIncBurnSupport(false),
+                    isCloseDisc(false), isVerifyBurn(false) {}
+};
+
+struct SealCapableEntry {
+    std::string discType;               // 光盘类型，如 "CD-R"、"DVD-RW"
+    bool requireEmpty;                  // 是否要求空盘（仅首次刻录支持封盘）
+    bool checkRestrictedOverwrite;      // 是否需要检查随机覆写模式（仅 DVD-RW）
 };
 
 /**
@@ -73,7 +81,7 @@ public:
     static int32_t QueryCDStatus(const std::string &devPath, int32_t &status);
     static int32_t EjectCD(const std::string &devPath);
     static int32_t Erase(const std::string &devPath);
-    static int32_t CheckBurnSpaceAndFileSize(const std::string &devPath, const BurnOptions &burnOptions,
+    static int32_t CheckBurnSealAndSpace(const std::string &devPath, const BurnOptions &burnOptions,
         const std::vector<std::string> &burnFileList);
     static int32_t Eject(const std::string &devName);
     static int32_t GetVolumeOpProcess(const std::string &volId, int32_t &progressPct);

@@ -241,13 +241,13 @@ int32_t DiskManagerLibLoader::GetCapacity(const std::string &devPath, int64_t &t
     return api_->GetCapacity(devPath, totalSize, freeSize);
 }
 
-int32_t DiskManagerLibLoader::CheckBurnSpaceAndFileSize(const std::string &devPath,
+int32_t DiskManagerLibLoader::CheckBurnSealAndSpace(const std::string &devPath,
     const BurnOptions &burnOptions, const std::vector<std::string> &burnFileList)
 {
     if (!EnsureLoaded()) {
         return E_NOT_SUPPORT;
     }
-    return api_->CheckBurnSpaceAndFileSize(devPath, burnOptions, burnFileList);
+    return api_->CheckBurnSealAndSpace(devPath, burnOptions, burnFileList);
 }
 
 uint64_t DiskManagerLibLoader::GetDiskPowerCycleCount(const std::string &devName)
