@@ -31,7 +31,7 @@ std::shared_ptr<StorageManagerProvider> storageManagerProvider =
 
 bool UMountCommonFuseFuzzTest(const uint8_t *data, size_t size)
 {
-    uint32_t code = static_cast<uint32_t>(IStorageManagerIpcCode::COMMAND_COMMON_FUSE_UMOUNT);
+    uint32_t code = static_cast<uint32_t>(IStorageManagerIpcCode::COMMAND_COMMON_FUSE_U_MOUNT);
     MessageParcel datas;
     datas.WriteInterfaceToken(StorageManagerStub::GetDescriptor());
     datas.WriteBuffer(data, size);
