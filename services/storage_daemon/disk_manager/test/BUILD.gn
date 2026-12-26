@@ -30,6 +30,7 @@ ohos_unittest("ext_disk_utils_test") {
   defines = [
     "STORAGE_LOG_TAG = \"StorageDaemon\"",
     "LOG_DOMAIN = 0xD004301",
+    "private = public",
   ]
 
   include_dirs = [
@@ -43,6 +44,7 @@ ohos_unittest("ext_disk_utils_test") {
 
   sources = [
     "$ROOT_DIR/disk_manager/src/disk/disk_utils.cpp",
+    "$ROOT_DIR/disk_manager/test/disk_utils_branch_test.cpp",
     "$ROOT_DIR/disk_manager/test/disk_utils_test.cpp",
     "$ROOT_DIR/mock/disk_utils_mock.cpp",
     "$ROOT_DIR/mock/file_utils_mock.cpp",

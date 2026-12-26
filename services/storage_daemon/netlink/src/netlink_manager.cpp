@@ -58,18 +58,21 @@ int32_t NetlinkManager::Start()
         LOGE("[L2:NetlinkManager] Start: <<< EXIT FAILED <<< setsockopt SO_RCVBUFFORCE failed, errno=%{public}d",
              errno);
         fdsan_close_with_tag(socketFd_, NEW_TAG);
+        socketFd_ = -1;
         return E_ERR;
     }
 
     if (setsockopt(socketFd_, SOL_SOCKET, SO_PASSCRED, &passCred, sizeof(passCred)) != 0) {
         LOGE("[L2:NetlinkManager] Start: <<< EXIT FAILED <<< setsockopt SO_PASSCRED failed, errno=%{public}d", errno);
         fdsan_close_with_tag(socketFd_, NEW_TAG);
+        socketFd_ = -1;
         return E_ERR;
     }
 
     if (bind(socketFd_, reinterpret_cast<struct sockaddr *>(&addr), sizeof(addr)) != 0) {
         LOGE("[L2:NetlinkManager] Start: <<< EXIT FAILED <<< bind failed, errno=%{public}d", errno);
         fdsan_close_with_tag(socketFd_, NEW_TAG);
+        socketFd_ = -1;
         return E_ERR;
     }
 
