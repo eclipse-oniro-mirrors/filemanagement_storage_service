@@ -198,6 +198,7 @@ group("storage_manager_unit_test") {
   testonly = true
   deps = [
     "account_subscriber/test:storage_account_subscriber_test",
+    "kits_impl/test:storage_manager_kits_test",
     "innerkits_impl/test:storage_manager_innerkits_test",
     "ipc/test:storage_manager_ipc_test",
     "storage_daemon_communication/test:storage_manager_communication_test",
