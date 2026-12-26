@@ -171,5 +171,148 @@ HWTEST_F(NetlinkDataTest, NetlinkDataTest_Decode_DiskName_0000, TestSize.Level1)
 
     GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_DiskName_0000 end";
 }
+
+/**
+ * @tc.name: NetlinkDataTest_Decode_EjectRequest_0001
+ * @tc.desc: Verify the Decode function of DISK_EJECT_REQUEST and GetEjectRequest.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NetlinkDataTest, NetlinkDataTest_Decode_EjectRequest_0001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_EjectRequest_0001 start";
+
+    const char* kEjectRequestTest = "DISK_EJECT_REQUEST=1\0ACTION=change\0";
+    NetlinkData netlinkData;
+    netlinkData.Decode(kEjectRequestTest);
+    EXPECT_TRUE(netlinkData.GetEjectRequest().compare("1") == 0) << "check the EjectRequest";
+    EXPECT_TRUE(netlinkData.GetAction() == NetlinkData::Actions::CHANGE) << "check the Action";
+
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_EjectRequest_0001 end";
+}
+
+/**
+ * @tc.name: NetlinkDataTest_Decode_UnknownAction_0001
+ * @tc.desc: Verify the Decode function when ACTION value is not in actionMaps.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NetlinkDataTest, NetlinkDataTest_Decode_UnknownAction_0001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_UnknownAction_0001 start";
+
+    const char* kUnknownActionTest = "ACTION=unknowntype\0DEVPATH=/dev/test\0";
+    NetlinkData netlinkData;
+    netlinkData.Decode(kUnknownActionTest);
+    EXPECT_TRUE(netlinkData.GetAction() == NetlinkData::Actions::UNKNOWN) << "check the Action";
+    EXPECT_TRUE(netlinkData.GetDevpath().compare("/dev/test") == 0) << "check the Devpath";
+
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_UnknownAction_0001 end";
+}
+
+/**
+ * @tc.name: NetlinkDataTest_Decode_EmptyMsg_0001
+ * @tc.desc: Verify the Decode function when msg is empty.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NetlinkDataTest, NetlinkDataTest_Decode_EmptyMsg_0001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_EmptyMsg_0001 start";
+
+    NetlinkData netlinkData;
+    netlinkData.Decode("");
+    EXPECT_TRUE(netlinkData.GetSyspath().compare("") == 0) << "check the Syspath";
+    EXPECT_TRUE(netlinkData.GetDevpath().compare("") == 0) << "check the Devpath";
+    EXPECT_TRUE(netlinkData.GetSubsystem().compare("") == 0) << "check the Subsystem";
+    EXPECT_TRUE(netlinkData.GetDiskName().compare("") == 0) << "check the DiskName";
+    EXPECT_TRUE(netlinkData.GetEjectRequest().compare("") == 0) << "check the EjectRequest";
+    EXPECT_TRUE(netlinkData.GetAction() == NetlinkData::Actions::UNKNOWN) << "check the Action";
+
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_EmptyMsg_0001 end";
+}
+
+/**
+ * @tc.name: NetlinkDataTest_Decode_AllFields_0001
+ * @tc.desc: Verify the Decode function with all supported fields in one message.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NetlinkDataTest, NetlinkDataTest_Decode_AllFields_0001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_AllFields_0001 start";
+
+    const char* kAllFieldsTest = "ACTION=add\0DEVPATH=/devices/sda\0SUBSYSTEM=block\0DEVNAME=sda\0"
+                                 "DISK_EJECT_REQUEST=0\0MAJOR=8\0MINOR=1\0DEVTYPE=disk\0";
+    NetlinkData netlinkData;
+    netlinkData.Decode(kAllFieldsTest);
+    EXPECT_TRUE(netlinkData.GetAction() == NetlinkData::Actions::ADD) << "check the Action";
+    EXPECT_TRUE(netlinkData.GetDevpath().compare("/devices/sda") == 0) << "check the Devpath";
+    EXPECT_TRUE(netlinkData.GetSyspath().compare("/sys/devices/sda") == 0) << "check the Syspath";
+    EXPECT_TRUE(netlinkData.GetSubsystem().compare("block") == 0) << "check the Subsystem";
+    EXPECT_TRUE(netlinkData.GetDiskName().compare("sda") == 0) << "check the DiskName";
+    EXPECT_TRUE(netlinkData.GetEjectRequest().compare("0") == 0) << "check the EjectRequest";
+    EXPECT_TRUE(netlinkData.GetParam("MAJOR").compare("8") == 0) << "check param MAJOR";
+    EXPECT_TRUE(netlinkData.GetParam("MINOR").compare("1") == 0) << "check param MINOR";
+    EXPECT_TRUE(netlinkData.GetParam("DEVTYPE").compare("disk") == 0) << "check param DEVTYPE";
+
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_AllFields_0001 end";
+}
+
+/**
+ * @tc.name: NetlinkDataTest_GetParam_PrefixNoEqual_0001
+ * @tc.desc: Verify GetParam when param name is a prefix of a stored param but not followed by '='.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NetlinkDataTest, NetlinkDataTest_GetParam_PrefixNoEqual_0001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkDataTest_GetParam_PrefixNoEqual_0001 start";
+
+    const char* kPrefixNoEqualTest = "ParamNameX=value\0ACTION=add\0";
+    NetlinkData netlinkData;
+    netlinkData.Decode(kPrefixNoEqualTest);
+    EXPECT_TRUE(netlinkData.GetParam("ParamName").compare("") == 0) << "prefix without '=' matches nothing";
+
+    GTEST_LOG_(INFO) << "NetlinkDataTest_GetParam_PrefixNoEqual_0001 end";
+}
+
+/**
+ * @tc.name: NetlinkDataTest_GetParam_LaterElement_0001
+ * @tc.desc: Verify GetParam finds the param stored after a non-matching element.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NetlinkDataTest, NetlinkDataTest_GetParam_LaterElement_0001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkDataTest_GetParam_LaterElement_0001 start";
+
+    const char* kLaterElementTest = "First=one\0Second=two\0";
+    NetlinkData netlinkData;
+    netlinkData.Decode(kLaterElementTest);
+    EXPECT_TRUE(netlinkData.GetParam("Second").compare("two") == 0) << "check param on later element";
+    EXPECT_TRUE(netlinkData.GetParam("First").compare("one") == 0) << "check param on first element";
+
+    GTEST_LOG_(INFO) << "NetlinkDataTest_GetParam_LaterElement_0001 end";
+}
+
+/**
+ * @tc.name: NetlinkDataTest_Decode_ParamsOverflow_0001
+ * @tc.desc: Verify Decode stores at most NL_PARAMS_MAX params.
+ * @tc.type: FUNC
+ */
+HWTEST_F(NetlinkDataTest, NetlinkDataTest_Decode_ParamsOverflow_0001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_ParamsOverflow_0001 start";
+
+    constexpr int totalParams = 130;
+    std::string msg;
+    for (int i = 0; i < totalParams; i++) {
+        msg += "P" + std::to_string(i) + "=x";
+        msg += '\0';
+    }
+    msg += '\0';
+    NetlinkData netlinkData;
+    netlinkData.Decode(msg.c_str());
+    EXPECT_TRUE(netlinkData.GetParam("P127").compare("x") == 0) << "the 128th param is stored";
+    EXPECT_TRUE(netlinkData.GetParam("P128").compare("") == 0) << "params beyond limit are dropped";
+    EXPECT_TRUE(netlinkData.GetParam("P129").compare("") == 0) << "params beyond limit are dropped";
+
+    GTEST_LOG_(INFO) << "NetlinkDataTest_Decode_ParamsOverflow_0001 end";
+}
 } // STORAGE_DAEMON
 } // OHOS

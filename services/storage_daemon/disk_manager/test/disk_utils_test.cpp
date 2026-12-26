@@ -38,6 +38,7 @@
 int g_memsetRet = 0;
 int g_ioctlRet = 0;
 int g_ioctlInfo = 0;
+int g_ioctlIntVal = -1;
 
 extern "C" errno_t memset_s(void *dest, size_t destMax, int value, size_t count)
 {
@@ -55,9 +56,12 @@ extern "C" int ioctl(int fd, int request, ...)
     va_start(args, request);
     void* arg = va_arg(args, void*);
     va_end(args);
-    if (arg != nullptr) {
+    if (arg != nullptr && request == SG_IO) {
         sg_io_hdr_t* ioHdr = static_cast<sg_io_hdr_t*>(arg);
         ioHdr->info = g_ioctlInfo;
+    }
+    if (arg != nullptr && request != SG_IO) {
+        *static_cast<int*>(arg) = g_ioctlIntVal;
     }
     return g_ioctlRet;
 }
@@ -103,6 +107,7 @@ void ExtDiskUtilsTest::SetUp(void)
     g_memsetRet = 0;
     g_ioctlRet = 0;
     g_ioctlInfo = 0;
+    g_ioctlIntVal = -1;
 }
 
 void ExtDiskUtilsTest::TearDown(void)

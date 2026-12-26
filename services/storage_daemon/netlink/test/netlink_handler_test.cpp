@@ -20,6 +20,9 @@
 #include <linux/netlink.h>
 
 #include "gtest/gtest.h"
+#include "disk/disk_config.h"
+#include "disk/disk_manager.h"
+#include "netlink/netlink_data.h"
 #include "netlink/netlink_handler.h"
 #include "securec.h"
 #include "storage_service_errno.h"
@@ -121,9 +124,14 @@ int32_t StartSocket(int32_t& socketFd)
     }
 
     if (setsockopt(socketFd, SOL_SOCKET, SO_RCVBUFFORCE, &sz, sizeof(sz)) != 0) {
-        LOGE("Set SO_RCVBUFFORCE failed, errno %{public}d", errno);
-        (void)close(socketFd);
-        return -1;
+        // SO_RCVBUFFORCE requires CAP_NET_ADMIN; fall back to SO_RCVBUF so the
+        // test still runs in restricted environments (e.g. containers).
+        LOGW("Set SO_RCVBUFFORCE failed, fallback to SO_RCVBUF, errno %{public}d", errno);
+        if (setsockopt(socketFd, SOL_SOCKET, SO_RCVBUF, &sz, sizeof(sz)) != 0) {
+            LOGE("Set SO_RCVBUF failed, errno %{public}d", errno);
+            (void)close(socketFd);
+            return -1;
+        }
     }
 
     if (setsockopt(socketFd, SOL_SOCKET, SO_PASSCRED, &on, sizeof(on)) != 0) {
@@ -168,9 +176,8 @@ HWTEST_F(NetlinkHandlerTest, NetlinkHandlerTest_OnEvent_NonBlockSubsystem_001, T
     int32_t socket = -1;
     std::shared_ptr<NetlinkHandler> handler = std::make_shared<NetlinkHandler>(socket);
 
-    std::string msg = "ACTION=add\0SUBSYSTEM=usb\0DEVPATH=/devices/usb1";
-    msg.resize(msg.size() + 1);
-    handler->OnEvent(const_cast<char *>(msg.c_str()));
+    char msg[] = "ACTION=add\0SUBSYSTEM=usb\0DEVPATH=/devices/usb1\0";
+    handler->OnEvent(msg);
     GTEST_LOG_(INFO) << "NetlinkHandlerTest_OnEvent_NonBlockSubsystem_001 end";
 }
 
@@ -186,9 +193,8 @@ HWTEST_F(NetlinkHandlerTest, NetlinkHandlerTest_OnEvent_BlockPartitionSkipped_00
     int32_t socket = -1;
     std::shared_ptr<NetlinkHandler> handler = std::make_shared<NetlinkHandler>(socket);
 
-    std::string msg = "ACTION=add\0SUBSYSTEM=block\0DEVTYPE=partition\0DEVPATH=/devices/sda1";
-    msg.resize(msg.size() + 1);
-    handler->OnEvent(const_cast<char *>(msg.c_str()));
+    char msg[] = "ACTION=add\0SUBSYSTEM=block\0DEVTYPE=partition\0DEVPATH=/devices/sda1\0";
+    handler->OnEvent(msg);
     GTEST_LOG_(INFO) << "NetlinkHandlerTest_OnEvent_BlockPartitionSkipped_001 end";
 }
 
@@ -206,6 +212,66 @@ HWTEST_F(NetlinkHandlerTest, NetlinkHandlerTest_OnEvent_EmptyMsg_001, TestSize.L
     char emptyMsg[] = "";
     handler->OnEvent(emptyMsg);
     GTEST_LOG_(INFO) << "NetlinkHandlerTest_OnEvent_EmptyMsg_001 end";
+}
+
+/**
+ * @tc.name: NetlinkHandlerTest_OnEvent_BlockDiskNoWhitelist_001
+ * @tc.desc: Verify OnEvent skips block disk event whose devPath is not in the whitelist.
+ * @tc.type: FUNC
+ * @tc.require: SR000GGUOT
+ */
+HWTEST_F(NetlinkHandlerTest, NetlinkHandlerTest_OnEvent_BlockDiskNoWhitelist_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkHandlerTest_OnEvent_BlockDiskNoWhitelist_001 start";
+    int32_t socket = -1;
+    std::shared_ptr<NetlinkHandler> handler = std::make_shared<NetlinkHandler>(socket);
+
+    char msg[] = "ACTION=add\0SUBSYSTEM=block\0DEVTYPE=disk\0DEVPATH=/devices/nowhitelist\0MAJOR=8\0MINOR=1\0";
+    handler->OnEvent(msg);
+    GTEST_LOG_(INFO) << "NetlinkHandlerTest_OnEvent_BlockDiskNoWhitelist_001 end";
+}
+
+/**
+ * @tc.name: NetlinkHandlerTest_OnEvent_BlockDiskInvalidMajor_001
+ * @tc.desc: Verify OnEvent skips block disk event with invalid MAJOR param.
+ * @tc.type: FUNC
+ * @tc.require: SR000GGUOT
+ */
+HWTEST_F(NetlinkHandlerTest, NetlinkHandlerTest_OnEvent_BlockDiskInvalidMajor_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkHandlerTest_OnEvent_BlockDiskInvalidMajor_001 start";
+    int32_t socket = -1;
+    std::shared_ptr<NetlinkHandler> handler = std::make_shared<NetlinkHandler>(socket);
+
+    char msg[] = "ACTION=add\0SUBSYSTEM=block\0DEVTYPE=disk\0DEVPATH=/devices/badmajor\0MAJOR=abc\0MINOR=1\0";
+    handler->OnEvent(msg);
+    GTEST_LOG_(INFO) << "NetlinkHandlerTest_OnEvent_BlockDiskInvalidMajor_001 end";
+}
+
+/**
+ * @tc.name: NetlinkHandlerTest_OnEvent_WhitelistMatched_001
+ * @tc.desc: Verify OnEvent processes block disk event matched by the whitelist config.
+ * @tc.type: FUNC
+ * @tc.require: SR000GGUOT
+ */
+HWTEST_F(NetlinkHandlerTest, NetlinkHandlerTest_OnEvent_WhitelistMatched_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "NetlinkHandlerTest_OnEvent_WhitelistMatched_001 start";
+
+    std::shared_ptr<DiskConfig> diskConfig = std::make_shared<DiskConfig>("/devices/whitelist*", 0);
+    DiskManager::Instance().AddDiskConfig(diskConfig);
+
+    char msg[] = "ACTION=add\0SUBSYSTEM=block\0DEVTYPE=disk\0DEVPATH=/devices/whitelistDisk\0MAJOR=8\0MINOR=1\0";
+
+    NetlinkData netlinkData;
+    netlinkData.Decode(msg);
+    auto matchedDisk = DiskManager::Instance().MatchConfig(&netlinkData);
+    EXPECT_TRUE(matchedDisk != nullptr) << "confirm the whitelist config matches the devPath";
+
+    int32_t socket = -1;
+    std::shared_ptr<NetlinkHandler> handler = std::make_shared<NetlinkHandler>(socket);
+    handler->OnEvent(msg);
+    GTEST_LOG_(INFO) << "NetlinkHandlerTest_OnEvent_WhitelistMatched_001 end";
 }
 
 } // STORAGE_DAEMON
