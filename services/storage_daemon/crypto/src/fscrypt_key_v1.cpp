@@ -538,7 +538,8 @@ int32_t FscryptKeyV1::InstallEceSeceKeyToKeyring(uint32_t sdpClass)
 int32_t FscryptKeyV1::InactiveKey(uint32_t flag, const std::string &mnt)
 {
     (void)mnt;
-    LOGI("[L5:FscryptKeyV1] InactiveKey: >>> ENTER <<< flag=%{public}u, dir=%{public}s", flag, dir_.c_str());
+    LOGI("[L5:FscryptKeyV1] InactiveKey: >>> ENTER <<< flag=%{public}u, dir=%{public}s, keyDesc is empty=%{public}d",
+         flag, dir_.c_str(), keyInfo_.keyDesc.IsEmpty());
     auto startTime = StorageService::StorageRadar::RecordCurrentTime();
     DropCachesIfNeed();
     auto delay = StorageService::StorageRadar::ReportDuration("DROP CACHE", startTime,

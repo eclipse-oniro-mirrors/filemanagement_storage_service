@@ -794,6 +794,12 @@ int32_t BaseKey::DoRestoreKeyCeEceSece(const UserAuth &auth, const std::string &
         auto delay = StorageService::StorageRadar::ReportDuration("READ KEY FILE: FILE OPS", startTime);
         LOGI("SD_DURATION: READ KEY FILE: delay time = %{public}s", delay.c_str());
         auto ret = DecryptReal(auth, keyType, ctxNone);
+        if (ret != E_OK) {
+            LOGE("[L4:BaseKey] DoRestoreKeyCeEceSece: <<< EXIT FAILED <<< DecryptReal failed, ret=%{public}d, "
+                 "rnd size=%{public}u, nonce size=%{public}u, aad size=%{public}u, sec size=%{public}u, "
+                 "shield size=%{public}u", ret, ctxNone.rndEnc.size, ctxNone.nonce.size, ctxNone.aad.size,
+                 ctxNone.secDiscard.size, ctxNone.shield.size);
+        }
         ClearKeyContext(ctxNone);
         LOGD("[L4:BaseKey] DoRestoreKeyCeEceSece: <<< EXIT %s <<<", ret == E_OK ? "SUCCESS" : "FAILED");
         return ret;
