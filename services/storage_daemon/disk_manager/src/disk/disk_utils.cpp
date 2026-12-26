@@ -86,8 +86,15 @@ constexpr uint8_t BLOCK_SIZE_BYTE_3 = 7;
 constexpr int32_t FORMAT_PARTITION_TIMEOUT_S = 5 * 60;
 constexpr int32_t PARTITION_HMFS_VALID = 2;
 constexpr int32_t E_DISC_TYPE_NOT_SUPPORTED = 13601831;
+constexpr int32_t E_DISC_CLOSE_NOT_SUPPORTED = 13601832;
 constexpr int32_t E_FILE_TOO_LARGE = 13601807;
 constexpr int64_t ISO9660_MAX_FILE_SIZE = 4LL * 1024 * 1024 * 1024;
+constexpr size_t UDF_VERSION_PREFIX_LEN = 3;
+constexpr int32_t UDF_VERSION_PART_INVALID = -1;
+constexpr int32_t UDF_VERSION_PART_MAX = 1000;
+constexpr int32_t UDF_VERSION_DECIMAL_BASE = 10;
+constexpr int32_t UDF_SUPPORTED_MAJOR_VERSION = 1;
+constexpr int32_t UDF_SUPPORTED_MAX_MINOR_VERSION = 2;
 constexpr const char *VOL_TMP_PERCENT_PATH = "/data/local/vol_tmp/percent";
 #define FDSAN_TAG 1
 const uint64_t NEW_TAG = static_cast<uint64_t>(0xD004301) << 32 | FDSAN_TAG;
@@ -827,13 +834,57 @@ int32_t DiskUtils::PartitionHmfs(const std::string& diskPath)
     return E_OK;
 }
 
+bool DiskUtils::IsUdfVersionSupported(const std::string &udfRev)
+{
+    std::string version = udfRev;
+    if (version.size() >= UDF_VERSION_PREFIX_LEN &&
+        (version.rfind("udf", 0) == 0 || version.rfind("UDF", 0) == 0)) {
+        version = version.substr(UDF_VERSION_PREFIX_LEN);
+    }
+    size_t dotPos = version.find('.');
+    if (dotPos == std::string::npos || dotPos == 0 || dotPos + 1 >= version.size()) {
+        return false;
+    }
+    auto parsePart = [](const std::string &part) -> int {
+        if (part.empty()) {
+            return UDF_VERSION_PART_INVALID;
+        }
+        int value = 0;
+        for (char c : part) {
+            if (c < '0' || c > '9') {
+                return UDF_VERSION_PART_INVALID;
+            }
+            value = value * UDF_VERSION_DECIMAL_BASE + (c - '0');
+            if (value > UDF_VERSION_PART_MAX) {
+                return UDF_VERSION_PART_INVALID;
+            }
+        }
+        return value;
+    };
+    int major = parsePart(version.substr(0, dotPos));
+    int minor = parsePart(version.substr(dotPos + 1));
+    if (major < 0 || minor < 0) {
+        return false;
+    }
+    return major == UDF_SUPPORTED_MAJOR_VERSION && minor <= UDF_SUPPORTED_MAX_MINOR_VERSION;
+}
+
 int32_t DiskUtils::CheckBurnSealAndSpace(const std::string &devPath, const BurnOptions &burnOptions,
     const std::vector<std::string> &burnFileList)
 {
     LOGI("CheckBurnSealAndSpace devPath=%{public}s", devPath.c_str());
     if (burnOptions.isCloseDisc && !IsDiscSealCapable(devPath)) {
         LOGE("CheckBurnSealAndSpace: seal disc not supported, devPath=%{public}s", devPath.c_str());
-        return E_PARAMS_INVALID;
+        return E_DISC_CLOSE_NOT_SUPPORTED;
+    }
+    if (burnOptions.fsType == "udf") {
+        std::string udfPath = burnOptions.isIsoImage ? burnOptions.burnPath : devPath;
+        std::string udfRev = GetUdfRev(udfPath);
+        if (!udfRev.empty() && !IsUdfVersionSupported(udfRev)) {
+            LOGE("CheckBurnSealAndSpace: unsupported udf version=%{public}s, path=%{public}s",
+                udfRev.c_str(), udfPath.c_str());
+            return E_NOT_SUPPORT;
+        }
     }
     std::vector<std::string> fileList;
     if (burnOptions.isIsoImage) {

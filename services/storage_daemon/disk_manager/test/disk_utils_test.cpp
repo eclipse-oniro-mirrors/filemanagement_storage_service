@@ -2207,6 +2207,7 @@ namespace {
 constexpr int64_t UT_ISO9660_MAX_FILE_SIZE = 4LL * 1024 * 1024 * 1024;
 constexpr int64_t UT_ISO9660_OVER_LIMIT_FILE_SIZE = UT_ISO9660_MAX_FILE_SIZE + 1;
 constexpr int32_t UT_E_FILE_TOO_LARGE = 13601807;
+constexpr int32_t UT_E_DISC_CLOSE_NOT_SUPPORTED = 13601832;
 constexpr uint8_t UT_DISC_STATUS_BLANK = 0;
 constexpr uint8_t UT_DISC_STATUS_NOT_BLANK = 1;
 constexpr uint8_t UT_DISC_STATUS_RESTRICTED_OVERWRITE = 3;
@@ -2320,7 +2321,8 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_002, TestSize.Level2)
     BurnOptions opts;
     opts.isCloseDisc = true;
     std::vector<std::string> emptyList;
-    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList),
+              UT_E_DISC_CLOSE_NOT_SUPPORTED);
 }
 
 /*
@@ -2335,7 +2337,8 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_003, TestSize.Level2)
     BurnOptions opts;
     opts.isCloseDisc = true;
     std::vector<std::string> emptyList;
-    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList),
+              UT_E_DISC_CLOSE_NOT_SUPPORTED);
 }
 
 /*
@@ -2404,7 +2407,8 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_007, TestSize.Level2)
     BurnOptions opts;
     opts.isCloseDisc = true;
     std::vector<std::string> emptyList;
-    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList),
+              UT_E_DISC_CLOSE_NOT_SUPPORTED);
 }
 
 /*
@@ -2423,7 +2427,8 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_008, TestSize.Level2)
     BurnOptions opts;
     opts.isCloseDisc = true;
     std::vector<std::string> emptyList;
-    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList),
+              UT_E_DISC_CLOSE_NOT_SUPPORTED);
 }
 
 /*
@@ -2461,7 +2466,8 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_010, TestSize.Level2)
     BurnOptions opts;
     opts.isCloseDisc = true;
     std::vector<std::string> emptyList;
-    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList),
+              UT_E_DISC_CLOSE_NOT_SUPPORTED);
 }
 
 /*
@@ -2478,7 +2484,8 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_011, TestSize.Level2)
     BurnOptions opts;
     opts.isCloseDisc = true;
     std::vector<std::string> emptyList;
-    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_PARAMS_INVALID);
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList),
+              UT_E_DISC_CLOSE_NOT_SUPPORTED);
 }
 
 /*
@@ -2515,6 +2522,7 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_013, TestSize.Level2)
     opts.burnPath = isoFile;
     opts.fsType = "udf";
     std::vector<std::string> emptyList;
+    EXPECT_CALL(*diskUtilMoc_, GetUdfRev(_)).WillOnce(Return("udf1.02"));
     EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
     unlink(isoFile.c_str());
 }
@@ -2535,6 +2543,7 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_014, TestSize.Level2)
     BurnOptions opts;
     opts.fsType = "udf";
     std::vector<std::string> fileList = {burnFile};
+    EXPECT_CALL(*diskUtilMoc_, GetUdfRev(_)).WillOnce(Return("udf1.02"));
     EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace(devFile, opts, fileList), E_BURN_NOSPC);
     unlink(devFile.c_str());
     unlink(burnFile.c_str());
@@ -2556,6 +2565,7 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_015, TestSize.Level1)
     BurnOptions opts;
     opts.fsType = "udf";
     std::vector<std::string> fileList = {burnFile};
+    EXPECT_CALL(*diskUtilMoc_, GetUdfRev(_)).WillOnce(Return("udf1.02"));
     EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace(devFile, opts, fileList), E_OK);
     unlink(devFile.c_str());
     unlink(burnFile.c_str());
@@ -2582,6 +2592,41 @@ HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_016, TestSize.Level1)
     EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace(devFile, opts, emptyList), E_OK);
     unlink(devFile.c_str());
     unlink(isoFile.c_str());
+}
+
+HWTEST_F(ExtDiskUtilsTest, IsUdfVersionSupported_001, TestSize.Level1)
+{
+    EXPECT_TRUE(DiskUtils::IsUdfVersionSupported("udf1.00"));
+    EXPECT_TRUE(DiskUtils::IsUdfVersionSupported("udf1.01"));
+    EXPECT_TRUE(DiskUtils::IsUdfVersionSupported("udf1.02"));
+    EXPECT_TRUE(DiskUtils::IsUdfVersionSupported("1.02"));
+    EXPECT_FALSE(DiskUtils::IsUdfVersionSupported("udf1.50"));
+    EXPECT_FALSE(DiskUtils::IsUdfVersionSupported("udf2.00"));
+    EXPECT_FALSE(DiskUtils::IsUdfVersionSupported(""));
+    EXPECT_FALSE(DiskUtils::IsUdfVersionSupported("udf"));
+    EXPECT_FALSE(DiskUtils::IsUdfVersionSupported("udf1.0a"));
+}
+
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_UdfVersion_001, TestSize.Level1)
+{
+    EXPECT_CALL(*diskUtilMoc_, GetUdfRev(_)).WillOnce(Return("udf1.50"));
+    BurnOptions opts;
+    opts.isIsoImage = true;
+    opts.burnPath = "/tmp/nonexistent_udf_iso";
+    opts.fsType = "udf";
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_NOT_SUPPORT);
+}
+
+HWTEST_F(ExtDiskUtilsTest, CheckBurnSealAndSpace_UdfVersion_002, TestSize.Level1)
+{
+    EXPECT_CALL(*diskUtilMoc_, GetUdfRev(_)).WillOnce(Return("udf1.02"));
+    BurnOptions opts;
+    opts.isIsoImage = true;
+    opts.burnPath = "/tmp/nonexistent_udf_iso";
+    opts.fsType = "udf";
+    std::vector<std::string> emptyList;
+    EXPECT_EQ(DiskUtils::CheckBurnSealAndSpace("/dev/sr0", opts, emptyList), E_OK);
 }
 
 } // namespace StorageDaemon
