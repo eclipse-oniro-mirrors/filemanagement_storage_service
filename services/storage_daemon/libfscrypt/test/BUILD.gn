@@ -18,5 +18,6 @@ group("lib_fscrypt_test") {
   deps = [
     "sysparam_static_test:sys_param_static_test",
     "storage_radar_test:storage_radar_test",
+    "key_control_test:key_control_test",
   ]
 }

@@ -189,3 +189,28 @@ HWTEST_F(StorageManagerConnectTest, Connect_ResetProxy_0000, testing::ext::TestS
     EXPECT_NE(connect.GetStorageManagerProxy().GetRefPtr(), nullptr);
     GTEST_LOG_(INFO) << "StorageManagerConnectTest-end Connect_ResetProxy_0000";
 }
+
+/**
+ * @tc.number: SUB_STORAGE_Connect_OnRemoteDied_0000
+ * @tc.name: Connect_OnRemoteDied_0000
+ * @tc.desc: Test SmDeathRecipient::OnRemoteDied resets the cached proxy of the singleton so the
+ *           next Connect re-establishes the connection (SA death recovery path).
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: SR000H0372
+ */
+HWTEST_F(StorageManagerConnectTest, Connect_OnRemoteDied_0000, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageManagerConnectTest-begin Connect_OnRemoteDied_0000";
+    auto &connect = StorageManagerConnect::GetInstance();
+    ASSERT_EQ(connect.Connect(), E_OK);
+    ASSERT_NE(connect.GetStorageManagerProxy().GetRefPtr(), nullptr);
+    sptr<SmDeathRecipient> recipient = new SmDeathRecipient();
+    ASSERT_NE(recipient.GetRefPtr(), nullptr);
+    recipient->OnRemoteDied(wptr<IRemoteObject>());
+    EXPECT_EQ(connect.GetStorageManagerProxy().GetRefPtr(), nullptr);
+    EXPECT_EQ(connect.Connect(), E_OK);
+    EXPECT_NE(connect.GetStorageManagerProxy().GetRefPtr(), nullptr);
+    GTEST_LOG_(INFO) << "StorageManagerConnectTest-end Connect_OnRemoteDied_0000";
+}

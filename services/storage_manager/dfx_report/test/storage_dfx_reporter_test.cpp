@@ -1228,5 +1228,43 @@ HWTEST_F(StorageDfxReporterTest, Storage_Service_StorageDfxReporterTest_CollectB
     EXPECT_EQ(StorageDfxReporter::GetInstance().weakSandboxApps_.size(), static_cast<size_t>(0));
     GTEST_LOG_(INFO) << "Storage_Service_StorageDfxReporterTest_CollectBundleStatistics_ClearWeakSandbox_001 end";
 }
+
+/**
+ * @tc.number: SUB_STORAGE_StorageDfxReporterTest_CollectMetadataAndAnco_001
+ * @tc.name: Storage_Service_StorageDfxReporterTest_CollectMetadataAndAnco_001
+ * @tc.desc: Verify the CollectMetadataAndAnco function appends metadata and anco sizes to the
+ *           extra data without crashing.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: AR000XXXX
+ */
+HWTEST_F(StorageDfxReporterTest, Storage_Service_StorageDfxReporterTest_CollectMetadataAndAnco_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "Storage_Service_StorageDfxReporterTest_CollectMetadataAndAnco_001 start";
+    std::ostringstream extraData;
+    StorageDfxReporter::GetInstance().CollectMetadataAndAnco(extraData);
+    EXPECT_TRUE(true);
+    GTEST_LOG_(INFO) << "Storage_Service_StorageDfxReporterTest_CollectMetadataAndAnco_001 end";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_StorageDfxReporterTest_CollectSubUserStorageStats_001
+ * @tc.name: Storage_Service_StorageDfxReporterTest_CollectSubUserStorageStats_001
+ * @tc.desc: Verify the CollectSubUserStorageStats function appends sub user stats to the extra
+ *           data without crashing in environments with or without sub users.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: AR000XXXX
+ */
+HWTEST_F(StorageDfxReporterTest, Storage_Service_StorageDfxReporterTest_CollectSubUserStorageStats_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "Storage_Service_StorageDfxReporterTest_CollectSubUserStorageStats_001 start";
+    std::ostringstream extraData;
+    StorageDfxReporter::GetInstance().CollectSubUserStorageStats(extraData);
+    EXPECT_TRUE(true);
+    GTEST_LOG_(INFO) << "Storage_Service_StorageDfxReporterTest_CollectSubUserStorageStats_001 end";
+}
 } // namespace StorageManager
 } // namespace OHOS

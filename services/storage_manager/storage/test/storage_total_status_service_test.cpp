@@ -768,4 +768,258 @@ HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetSlcSize_0002, te
     }
     GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_GetSlcSize_0002";
 }
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_CalcDynamicSlcFreeSize_0000
+ * @tc.name: Storage_total_status_service_CalcDynamicSlcFreeSize_0000
+ * @tc.desc: Test CalcDynamicSlcFreeSize rejects invalid inputs (non-positive rawTotal,
+ *           non-positive slcTotalSize, negative rawFree, rawFree exceeding rawTotal) by
+ *           returning 0.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_CalcDynamicSlcFreeSize_0000,
+    testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_CalcDynamicSlcFreeSize_0000";
+    StorageTotalStatusService &service = StorageTotalStatusService::GetInstance();
+    constexpr int64_t VALID_TOTAL = 1000;
+    constexpr int64_t VALID_SLC = 600;
+    // rawTotal must be positive
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(0, 0, VALID_SLC), 0);
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(-VALID_TOTAL, 0, VALID_SLC), 0);
+    // slcTotalSize must be positive
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(VALID_TOTAL, 0, 0), 0);
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(VALID_TOTAL, 0, -VALID_SLC), 0);
+    // rawFree must be within [0, rawTotal]
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(VALID_TOTAL, -1, VALID_SLC), 0);
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(VALID_TOTAL, VALID_TOTAL + 1, VALID_SLC), 0);
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_CalcDynamicSlcFreeSize_0000";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_CalcDynamicSlcFreeSize_0001
+ * @tc.name: Storage_total_status_service_CalcDynamicSlcFreeSize_0001
+ * @tc.desc: Test CalcDynamicSlcFreeSize at the usage boundaries: usage <= 30% yields the full
+ *           SLC size, usage >= 80% yields 0.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_CalcDynamicSlcFreeSize_0001,
+    testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_CalcDynamicSlcFreeSize_0001";
+    StorageTotalStatusService &service = StorageTotalStatusService::GetInstance();
+    constexpr int64_t SLC_SIZE = 600;
+    // 0% usage (empty volume) and <= 30% usage both return the full SLC size
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(1000, 1000, SLC_SIZE), SLC_SIZE);
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(100, 70, SLC_SIZE), SLC_SIZE);
+    // 80% usage returns no SLC free size
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(100, 20, SLC_SIZE), 0);
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(100, 0, SLC_SIZE), 0);
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_CalcDynamicSlcFreeSize_0001";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_CalcDynamicSlcFreeSize_0002
+ * @tc.name: Storage_total_status_service_CalcDynamicSlcFreeSize_0002
+ * @tc.desc: Test CalcDynamicSlcFreeSize linear interpolation in the (30%, 80%) usage range:
+ *           the returned size is slcTotalSize * (80 - usagePercent) / 50.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_CalcDynamicSlcFreeSize_0002,
+    testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_CalcDynamicSlcFreeSize_0002";
+    StorageTotalStatusService &service = StorageTotalStatusService::GetInstance();
+    constexpr int64_t RATIO_RANGE = 50;
+    // usage 40% -> remainRatio 40 -> slc * 40 / 50
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(100, 60, 100), 100 * 40 / RATIO_RANGE);
+    // usage 55% -> remainRatio 25 -> slc * 25 / 50
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(1000, 450, 600), 600 * 25 / RATIO_RANGE);
+    // usage 51% (integer division of 51.x) -> remainRatio 29
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(1000, 490, 600), 600 * 29 / RATIO_RANGE);
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_CalcDynamicSlcFreeSize_0002";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_CalcDynamicSlcFreeSize_0003
+ * @tc.name: Storage_total_status_service_CalcDynamicSlcFreeSize_0003
+ * @tc.desc: Test CalcDynamicSlcFreeSize overflow paths: usage percent beyond 64-bit multiply
+ *           range still lands in the >= 80% branch returning 0, and a huge slcTotalSize uses
+ *           the divide-first fallback without signed overflow.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_CalcDynamicSlcFreeSize_0003,
+    testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_CalcDynamicSlcFreeSize_0003";
+    StorageTotalStatusService &service = StorageTotalStatusService::GetInstance();
+    constexpr int64_t INT64_MAX_VALUE = INT64_MAX;
+    constexpr int64_t RATIO_RANGE = 50;
+    // usedSize * 100 would overflow: the divide-first path yields usagePercent 100 -> 0
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(INT64_MAX_VALUE, 0, 600), 0);
+    // usage 50% with slcTotalSize beyond INT64_MAX / remainRatio: divide-first fallback,
+    // result = slcTotalSize / 50 * 30
+    constexpr int64_t HUGE_SLC = INT64_MAX_VALUE;
+    constexpr int64_t BIG_TOTAL = 1000000000000; // 1e12
+    EXPECT_EQ(service.CalcDynamicSlcFreeSize(BIG_TOTAL, BIG_TOTAL / 2, HUGE_SLC),
+        HUGE_SLC / RATIO_RANGE * 30);
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_CalcDynamicSlcFreeSize_0003";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_GetSlcPartitionSize_0000
+ * @tc.name: Storage_total_status_service_GetSlcPartitionSize_0000
+ * @tc.desc: Test GetSlcPartitionSize is environment-independent: no SLC partition reports E_OK
+ *           with 0, a present partition reports a positive size in whole sectors.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetSlcPartitionSize_0000, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_GetSlcPartitionSize_0000";
+    StorageTotalStatusService &service = StorageTotalStatusService::GetInstance();
+    constexpr int64_t SECTOR_SIZE = 512;
+    int64_t slcPartitionSize = 0;
+    int32_t result = service.GetSlcPartitionSize(slcPartitionSize);
+    if (result == E_OK) {
+        EXPECT_GE(slcPartitionSize, 0);
+        if (slcPartitionSize > 0) {
+            // Partition size is derived from sector count, so it is a multiple of the sector size
+            EXPECT_EQ(slcPartitionSize % SECTOR_SIZE, 0);
+        }
+    } else {
+        EXPECT_EQ(result, E_ERR);
+    }
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_GetSlcPartitionSize_0000";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_GetSlcCapacityLoss_0000
+ * @tc.name: Storage_total_status_service_GetSlcCapacityLoss_0000
+ * @tc.desc: Test GetSlcCapacityLoss is environment-independent: on success the loss is
+ *           non-negative and MB-aligned; environments without the boot device size source
+ *           report E_ERR.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_GetSlcCapacityLoss_0000, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_GetSlcCapacityLoss_0000";
+    StorageTotalStatusService &service = StorageTotalStatusService::GetInstance();
+    constexpr int64_t ONE_MB = 1024 * 1024;
+    int64_t slcCapacityLoss = -1;
+    int32_t result = service.GetSlcCapacityLoss(slcCapacityLoss);
+    if (result == E_OK) {
+        EXPECT_GE(slcCapacityLoss, 0);
+        EXPECT_EQ(slcCapacityLoss % ONE_MB, 0);
+    } else {
+        EXPECT_EQ(result, E_ERR);
+    }
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_GetSlcCapacityLoss_0000";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_AddSlcToFreeSize_0000
+ * @tc.name: Storage_total_status_service_AddSlcToFreeSize_0000
+ * @tc.desc: Test AddSlcToFreeSize keeps a negative input unchanged: the negative guard runs
+ *           before any SLC probe in every environment.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_AddSlcToFreeSize_0000, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_AddSlcToFreeSize_0000";
+    StorageTotalStatusService &service = StorageTotalStatusService::GetInstance();
+    int64_t freeSize = -1;
+    service.AddSlcToFreeSize(freeSize);
+    EXPECT_EQ(freeSize, -1);
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_AddSlcToFreeSize_0000";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_AddSlcToFreeSize_0001
+ * @tc.name: Storage_total_status_service_AddSlcToFreeSize_0001
+ * @tc.desc: Test AddSlcToFreeSize is environment-tolerant: without an SLC partition (or when
+ *           the partition info is unreadable) the input is returned unchanged; with a
+ *           partition, the result never decreases.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_AddSlcToFreeSize_0001, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_AddSlcToFreeSize_0001";
+    StorageTotalStatusService &service = StorageTotalStatusService::GetInstance();
+    int64_t slcPartitionSize = 0;
+    int64_t slcCapacityLoss = 0;
+    int32_t probe = service.GetSlcSize(slcPartitionSize, slcCapacityLoss);
+    bool hasSlc = (probe == E_OK && slcPartitionSize > 0);
+    int64_t freeSize = 100;
+    service.AddSlcToFreeSize(freeSize);
+    if (!hasSlc) {
+        // No SLC partition: the value passes through unchanged
+        EXPECT_EQ(freeSize, 100);
+    } else {
+        EXPECT_GE(freeSize, 100);
+    }
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_AddSlcToFreeSize_0001";
+}
+
+/**
+ * @tc.number: SUB_STORAGE_Storage_total_status_service_AdjustSystemSizeBySlc_0000
+ * @tc.name: Storage_total_status_service_AdjustSystemSizeBySlc_0000
+ * @tc.desc: Test AdjustSystemSizeBySlc is environment-tolerant: without an SLC partition the
+ *           input is returned unchanged; with a partition, sizes above the SLC total are
+ *           reduced by exactly the SLC total and sizes below it stay unchanged.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ * @tc.require: DTS2026112708317
+ */
+HWTEST_F(StorageTotalStatusServiceTest, Storage_total_status_AdjustSystemSizeBySlc_0000,
+    testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-begin Storage_total_status_service_AdjustSystemSizeBySlc_0000";
+    StorageTotalStatusService &service = StorageTotalStatusService::GetInstance();
+    int64_t slcPartitionSize = 0;
+    int64_t slcCapacityLoss = 0;
+    int32_t probe = service.GetSlcSize(slcPartitionSize, slcCapacityLoss);
+    bool hasSlc = (probe == E_OK && slcPartitionSize > 0);
+    if (!hasSlc) {
+        // No SLC partition: the value passes through unchanged
+        int64_t systemSize = 1000;
+        service.AdjustSystemSizeBySlc(systemSize);
+        EXPECT_EQ(systemSize, 1000);
+    } else {
+        int64_t slcTotalSize = slcPartitionSize + slcCapacityLoss;
+        // Not greater than the SLC total: keep the original value
+        int64_t systemSize = slcTotalSize;
+        service.AdjustSystemSizeBySlc(systemSize);
+        EXPECT_EQ(systemSize, slcTotalSize);
+        // Greater than the SLC total: reduced by exactly the SLC total
+        systemSize = slcTotalSize + 500;
+        service.AdjustSystemSizeBySlc(systemSize);
+        EXPECT_EQ(systemSize, 500);
+    }
+    GTEST_LOG_(INFO) << "StorageTotalStatusServiceTest-end Storage_total_status_service_AdjustSystemSizeBySlc_0000";
+}
 #endif // SLC_DYNAMIC_DISPLAY
