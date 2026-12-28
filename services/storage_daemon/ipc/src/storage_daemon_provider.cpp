@@ -2369,7 +2369,7 @@ int32_t StorageDaemonProvider::MountDisShareFile(int32_t userId, const std::map<
 int32_t StorageDaemonProvider::UMountDisShareFile(int32_t userId, const std::string &networkId)
 {
     LOGI("[L1:StorageDaemonProvider] UMountDisShareFile: >>> ENTER <<< userId=%{public}d, networkId=%{public}s",
-         userId, networkId.c_str());
+         userId, GetAnonyString(networkId).c_str());
     std::string message = "userId: " + std::to_string(userId) + " networkId: " + GetAnonyString(networkId);
     HiAudit::GetInstance().WriteStart("UMountDisShareFile", message);
     auto appUid = IPCSkeleton::GetCallingAppUid();

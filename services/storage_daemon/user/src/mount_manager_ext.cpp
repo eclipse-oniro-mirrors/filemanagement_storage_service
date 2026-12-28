@@ -143,7 +143,7 @@ int32_t MountManager::UMountDisShareFile(int32_t userId, const std::string &netw
         ret = UMount2(item, MNT_DETACH);
         if (ret != E_OK && errno != ENOENT && errno != EINVAL) {
             LOGE("[L2:MountManager] UMountDisShareFile: umount share file failed, errno is %{public}d.", errno);
-            std::string extraData = "networkId=" + networkId + ",kernelCode=" + to_string(errno);
+            std::string extraData = "networkId=" + GetAnonyString(networkId) + ",kernelCode=" + to_string(errno);
             StorageRadar::ReportUserManager("UMountDisShareFile", userId, E_UMOUNT_SHARE_FILE, extraData);
             continue;
         }
