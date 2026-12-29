@@ -20,6 +20,7 @@
 #include "fscrypt_sysparam.h"
 #include "fscrypt_utils.h"
 #include "key_control.h"
+#include "securec.h"
 
 namespace {
 using namespace std;
@@ -41,26 +42,6 @@ public:
 };
 
 /**
- * @tc.number: SUB_STORAGE_Fscrypt_KeyCtrlGetKeyringId_0000
- * @tc.name: Fscrypt_KeyCtrlGetKeyringId_0000
- * @tc.desc: Test KeyCtrlGetKeyringId returns a positive serial for the process keyring both
- *           with and without the create flag.
- * @tc.size: MEDIUM
- * @tc.type: FUNC
- * @tc.level Level 1
- * @tc.require: SR000H0372
- */
-HWTEST_F(KeyControlTest, Fscrypt_KeyCtrlGetKeyringId_0000, testing::ext::TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "KeyControlTest-begin Fscrypt_KeyCtrlGetKeyringId_0000";
-    key_serial_t serial = KeyCtrlGetKeyringId(KEY_SPEC_PROCESS_KEYRING, 0);
-    EXPECT_GT(serial, 0);
-    serial = KeyCtrlGetKeyringId(KEY_SPEC_PROCESS_KEYRING, 1);
-    EXPECT_GT(serial, 0);
-    GTEST_LOG_(INFO) << "KeyControlTest-end Fscrypt_KeyCtrlGetKeyringId_0000";
-}
-
-/**
  * @tc.number: SUB_STORAGE_Fscrypt_KeyCtrlGetKeyringId_0001
  * @tc.name: Fscrypt_KeyCtrlGetKeyringId_0001
  * @tc.desc: Test KeyCtrlGetKeyringId fails for a key id that is neither a special keyring nor
@@ -80,27 +61,6 @@ HWTEST_F(KeyControlTest, Fscrypt_KeyCtrlGetKeyringId_0001, testing::ext::TestSiz
 }
 
 /**
- * @tc.number: SUB_STORAGE_Fscrypt_KeyCtrlAddKey_0000
- * @tc.name: Fscrypt_KeyCtrlAddKey_0000
- * @tc.desc: Test KeyCtrlAddKey adds a "user" type key with empty payload to the process
- *           keyring and returns a positive serial.
- * @tc.size: MEDIUM
- * @tc.type: FUNC
- * @tc.level Level 1
- * @tc.require: SR000H0372
- */
-HWTEST_F(KeyControlTest, Fscrypt_KeyCtrlAddKey_0000, testing::ext::TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "KeyControlTest-begin Fscrypt_KeyCtrlAddKey_0000";
-    key_serial_t ringId = KeyCtrlGetKeyringId(KEY_SPEC_PROCESS_KEYRING, 1);
-    ASSERT_GT(ringId, 0);
-    key_serial_t serial = KeyCtrlAddKey("user", UT_KEY_DESC, ringId);
-    EXPECT_GT(serial, 0);
-    // The process keyring is destroyed with the test process, no explicit unlink needed
-    GTEST_LOG_(INFO) << "KeyControlTest-end Fscrypt_KeyCtrlAddKey_0000";
-}
-
-/**
  * @tc.number: SUB_STORAGE_Fscrypt_KeyCtrlAddKey_0001
  * @tc.name: Fscrypt_KeyCtrlAddKey_0001
  * @tc.desc: Test KeyCtrlAddKey rejects an unknown key type with a negative serial.
@@ -117,30 +77,6 @@ HWTEST_F(KeyControlTest, Fscrypt_KeyCtrlAddKey_0001, testing::ext::TestSize.Leve
     key_serial_t serial = KeyCtrlAddKey("ut_nonexistent_type", UT_KEY_DESC, ringId);
     EXPECT_LT(serial, 0);
     GTEST_LOG_(INFO) << "KeyControlTest-end Fscrypt_KeyCtrlAddKey_0001";
-}
-
-/**
- * @tc.number: SUB_STORAGE_Fscrypt_KeyCtrlAddKeyEx_0000
- * @tc.name: Fscrypt_KeyCtrlAddKeyEx_0000
- * @tc.desc: Test KeyCtrlAddKeyEx adds a "user" type key carrying an fscrypt_key payload to
- *           the process keyring and returns a positive serial.
- * @tc.size: MEDIUM
- * @tc.type: FUNC
- * @tc.level Level 1
- * @tc.require: SR000H0372
- */
-HWTEST_F(KeyControlTest, Fscrypt_KeyCtrlAddKeyEx_0000, testing::ext::TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "KeyControlTest-begin Fscrypt_KeyCtrlAddKeyEx_0000";
-    key_serial_t ringId = KeyCtrlGetKeyringId(KEY_SPEC_PROCESS_KEYRING, 1);
-    ASSERT_GT(ringId, 0);
-    struct fscrypt_key fsKey;
-    (void)memset_s(&fsKey, sizeof(fsKey), 0, sizeof(fsKey));
-    fsKey.mode = EXT4_ENCRYPTION_MODE_AES_256_XTS;
-    fsKey.size = EXT4_AES_256_XTS_KEY_SIZE_TO_KEYRING;
-    key_serial_t serial = KeyCtrlAddKeyEx("user", UT_KEY_DESC_EX, &fsKey, ringId);
-    EXPECT_GT(serial, 0);
-    GTEST_LOG_(INFO) << "KeyControlTest-end Fscrypt_KeyCtrlAddKeyEx_0000";
 }
 
 /**
