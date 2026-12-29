@@ -15,6 +15,7 @@
 
 #include "file_utils_mock.h"
 
+#include "disk_utils_mock.h"
 #include "storage_service_errno.h"
 
 using namespace std;
@@ -186,7 +187,13 @@ bool ContainsInvalidChars(const std::string &filePath)
 
 std::string GetAnonyString(const std::string &value)
 {
-    return IFileUtilMoc::fileUtilMoc->GetAnonyString(value);
+    if (IDiskUtilMoc::diskUtilMoc != nullptr) {
+        return IDiskUtilMoc::diskUtilMoc->GetAnonyString(value);
+    }
+    if (IFileUtilMoc::fileUtilMoc != nullptr) {
+        return IFileUtilMoc::fileUtilMoc->GetAnonyString(value);
+    }
+    return " ";
 }
 } // namespace StorageDaemon
 } // namespace OHOS

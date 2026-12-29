@@ -202,5 +202,13 @@ int32_t GetDiscCloseStatusByType(const std::string &diskPath, const std::string 
     }
     return IDiskUtilMoc::diskUtilMoc->GetDiscCloseStatusByType(diskPath, discType);
 }
+
+std::string GetAnonyString(const std::string &value)
+{
+    if (IDiskUtilMoc::diskUtilMoc == nullptr) {
+        return " ";
+    }
+    return IDiskUtilMoc::diskUtilMoc->GetAnonyString(value);
+}
 }
 }
