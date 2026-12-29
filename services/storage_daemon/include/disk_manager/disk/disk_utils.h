@@ -83,6 +83,7 @@ public:
     static int32_t Erase(const std::string &devPath);
     static int32_t CheckBurnSealAndSpace(const std::string &devPath, const BurnOptions &burnOptions,
         const std::vector<std::string> &burnFileList);
+    static bool IsUdfVersionSupported(const std::string &udfRev);
     static int32_t Eject(const std::string &devName);
     static int32_t GetVolumeOpProcess(const std::string &volId, int32_t &progressPct);
     static int32_t WriteBurnProgress(int32_t progress);
