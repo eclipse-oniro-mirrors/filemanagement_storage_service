@@ -99,6 +99,10 @@ constexpr uint8_t TRACK_INFO_FREE_BLOCKS_OFFSET = 16;
 constexpr uint8_t TRACK_INFO_TRACK_SIZE_OFFSET = 20;
 constexpr uint8_t CDB_TRACK_NUMBER_OFFSET = 5;
 constexpr uint8_t TRACK_INFO_INVISIBLE_TRACK = 0xff;
+constexpr uint8_t TRACK_INFO_FIRST_TRACK = 0x01;
+constexpr uint8_t DVD_PROFILE_DVD_RW_RO = 0x13;
+constexpr uint8_t DVD_PROFILE_DVD_PLUS_RW = 0x1a;
+constexpr uint8_t DVD_PROFILE_DVD_PLUS_RW_DL = 0x2a;
 constexpr uint8_t CDB_LBA_BYTE_0 = 2;
 constexpr uint8_t CDB_LBA_BYTE_1 = 3;
 constexpr uint8_t CDB_LBA_BYTE_2 = 4;
@@ -766,28 +770,70 @@ static int ParseNextWritableAddr(const unsigned char *dataBuf, int64_t &discUsed
     return E_OK;
 }
 
-int GetDiscUsedCapacity(int fd, int64_t totalSize, int64_t &discUsedCapacity)
+/*
+ * 使用 SCSI READ TRACK INFORMATION 指令 (0x52) 获取指定轨道信息
+ * cmdBuf[0]: 指令操作码 0x52 (READ TRACK/RZONE INFORMATION)
+ * cmdBuf[1]: 设置为 1，表示通过轨道编号 (Track Number) 寻址
+ * cmdBuf[5]: 轨道号；0xff=invisible track（顺序写盘），DVD+RW 等可覆写介质用 track 1
+ * cmdBuf[7-8]: 分配长度，高8位/低8位
+ */
+static int SendTrackInfoCmd(int fd, uint8_t trackNumber, unsigned char *dataBuf, uint8_t *senseBuf)
 {
     unsigned char cmdBuf[GET_CAPACITY_CMD_BUF_LEN] = {0};
-    unsigned char dataBuf[GET_CAPACITY_DATA_BUF_LEN] = {0};
-    uint8_t senseBuf[SENSE_BUFF_LEN] = {0};
     unsigned int dataLen = GET_CD_USED_CAPACITY_DATA_LEN;
-    /*
-    * 使用 SCSI READ TRACK INFORMATION 指令 (0x52) 获取光盘轨道/逻辑分区信息
-    * 适用于 CD 和 DVD 光盘，通过 NWA 或 Track Size - Free Blocks 计算已用容量
-    * cmdBuf[0]: 指令操作码 0x52 (READ TRACK/RZONE INFORMATION)
-    * cmdBuf[1]: 设置为 1，表示通过轨道编号 (Track Number) 寻址
-    * cmdBuf[5]: 设置为 0xff，通常用于请求最后一条轨道 (Invisible Track) 或特定状态信息
-    * cmdBuf[7-8]: 分别填充 dataLen 的高8位和低8位，告知驱动器返回数据的长度限制
-    */
     cmdBuf[0] = GPCMD_READ_TRACK_RZONE_INFO;
     cmdBuf[1] = 1;
-    cmdBuf[BLOCK_SIZE_BYTE_1] = 0xff;
+    cmdBuf[CDB_TRACK_NUMBER_OFFSET] = trackNumber;
     cmdBuf[CDB_ALLOCATION_LENGTH_HIGH] = (dataLen >> BYTE_SHIFT_8) & 0xff;
     cmdBuf[CDB_ALLOCATION_LENGTH_LOW] = dataLen & 0xff;
     ScsiCmdInfo cmdInfo = { cmdBuf, GET_CD_USED_CAPACITY_CMD_LEN, dataBuf,
                             GET_CD_USED_CAPACITY_DATA_LEN };
-    int ret = SendScsiCmd(fd, cmdInfo, senseBuf, sizeof(senseBuf));
+    return SendScsiCmd(fd, cmdInfo, senseBuf, SENSE_BUFF_LEN);
+}
+
+static bool IsOverwriteMedia(int fd)
+{
+    int dvdMedia = 0;
+    if (GetDvdConfiguration(fd, dvdMedia) != E_OK) {
+        return false;
+    }
+    uint8_t profile = static_cast<uint8_t>(dvdMedia & BYTE_MASK);
+    return profile == DVD_PROFILE_DVD_PLUS_RW || profile == DVD_PROFILE_DVD_PLUS_RW_DL ||
+           profile == DVD_PROFILE_DVD_RW_RO;
+}
+
+/*
+ * invisible track (0xff) 查询失败时的处理
+ * DVD+RW / DVD+RW DL / DVD-RW restricted overwrite 没有 invisible track，改为 track 1 查询；
+ * 若 track 1 也失败则直接返回 E_ERR，交由上层 GetCapacity 回退 sysfs 兜底。
+ * 这些可覆写介质格式化后 discStatus 可能为 COMPLETE，不能据此认为已封盘（used=total）。
+ */
+static int HandleTrackInfoFailed(int fd, int64_t totalSize, int64_t &discUsedCapacity)
+{
+    if (!IsOverwriteMedia(fd)) {
+        return HandleFinalizedDisc(fd, totalSize, discUsedCapacity);
+    }
+    unsigned char dataBuf[GET_CAPACITY_DATA_BUF_LEN] = {0};
+    uint8_t senseBuf[SENSE_BUFF_LEN] = {0};
+    int ret = SendTrackInfoCmd(fd, TRACK_INFO_FIRST_TRACK, dataBuf, senseBuf);
+    if (ret != 0) {
+        LOGE("get disc used capacity by track 1 failed, ret=%{public}d, senseKey=0x%{public}02X, "
+             "asc=0x%{public}02X, ascq=0x%{public}02X", ret, senseBuf[SCSI_SENSE_KEY_OFFSET] & 0x0F,
+             senseBuf[SCSI_ASC_OFFSET], senseBuf[SCSI_ASCQ_OFFSET]);
+        return E_ERR;
+    }
+    return ParseNextWritableAddr(dataBuf, discUsedCapacity);
+}
+
+int GetDiscUsedCapacity(int fd, int64_t totalSize, int64_t &discUsedCapacity)
+{
+    unsigned char dataBuf[GET_CAPACITY_DATA_BUF_LEN] = {0};
+    uint8_t senseBuf[SENSE_BUFF_LEN] = {0};
+    /*
+    * 使用 SCSI READ TRACK INFORMATION 指令 (0x52) 获取光盘轨道/逻辑分区信息
+    * 适用于 CD 和 DVD 光盘，通过 NWA 或 Track Size - Free Blocks 计算已用容量
+    */
+    int ret = SendTrackInfoCmd(fd, TRACK_INFO_INVISIBLE_TRACK, dataBuf, senseBuf);
     if (ret != 0) {
         uint8_t senseKey = senseBuf[SCSI_SENSE_KEY_OFFSET] & 0x0F;
         uint8_t asc = senseBuf[SCSI_ASC_OFFSET];
@@ -795,7 +841,7 @@ int GetDiscUsedCapacity(int fd, int64_t totalSize, int64_t &discUsedCapacity)
         LOGE("get disc used capacity failed, ret=%{public}d, senseKey=0x%{public}02X, "
              "asc=0x%{public}02X, ascq=0x%{public}02X", ret, senseKey, asc, ascq);
         if (senseKey == SCSI_SENSE_KEY_ILLEGAL_REQUEST) {
-            return HandleFinalizedDisc(fd, totalSize, discUsedCapacity);
+            return HandleTrackInfoFailed(fd, totalSize, discUsedCapacity);
         }
         return E_ERR;
     }

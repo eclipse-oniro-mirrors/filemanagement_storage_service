@@ -863,7 +863,8 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_IllegalRequest_DiscInf
     int64_t cdUsedCapacity = 0;
 
     // First ioctl: READ TRACK INFORMATION fails with ILLEGAL_REQUEST sense key
-    // Second ioctl: READ DISC INFORMATION also fails
+    // Second ioctl: GET CONFIGURATION returns non-overwrite profile (DVD-R)
+    // Third ioctl: READ DISC INFORMATION also fails
     EXPECT_CALL(*diskFuncMock_, ioctl(_, SG_IO, _))
         .WillOnce([](int, int, void* arg) {
             auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
@@ -871,6 +872,15 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_IllegalRequest_DiscInf
             ioHdr->sb_len_wr = SENSE_BUFF_LEN;
             if (ioHdr->sbp != nullptr) {
                 ioHdr->sbp[SCSI_SENSE_KEY_OFFSET] = SCSI_SENSE_KEY_ILLEGAL_REQUEST;
+            }
+            return 0;
+        })
+        .WillOnce([](int, int, void* arg) {
+            auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
+            ioHdr->info = SG_INFO_OK;
+            if (ioHdr->dxferp != nullptr) {
+                auto* buf = static_cast<uint8_t*>(ioHdr->dxferp);
+                buf[6] = 0x00; buf[7] = 0x11;
             }
             return 0;
         })
@@ -893,7 +903,8 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_IllegalRequest_DiscNot
     int64_t cdUsedCapacity = 0;
 
     // First ioctl: READ TRACK INFORMATION fails with ILLEGAL_REQUEST
-    // Second ioctl: READ DISC INFORMATION succeeds, discStatus != COMPLETE
+    // Second ioctl: GET CONFIGURATION returns non-overwrite profile (DVD-R)
+    // Third ioctl: READ DISC INFORMATION succeeds, discStatus != COMPLETE
     EXPECT_CALL(*diskFuncMock_, ioctl(_, SG_IO, _))
         .WillOnce([](int, int, void* arg) {
             auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
@@ -901,6 +912,15 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_IllegalRequest_DiscNot
             ioHdr->sb_len_wr = SENSE_BUFF_LEN;
             if (ioHdr->sbp != nullptr) {
                 ioHdr->sbp[SCSI_SENSE_KEY_OFFSET] = SCSI_SENSE_KEY_ILLEGAL_REQUEST;
+            }
+            return 0;
+        })
+        .WillOnce([](int, int, void* arg) {
+            auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
+            ioHdr->info = SG_INFO_OK;
+            if (ioHdr->dxferp != nullptr) {
+                auto* buf = static_cast<uint8_t*>(ioHdr->dxferp);
+                buf[6] = 0x00; buf[7] = 0x11;
             }
             return 0;
         })
@@ -931,9 +951,10 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_IllegalRequest_Finaliz
     int64_t cdUsedCapacity = 0;
 
     // 1st ioctl: READ TRACK INFORMATION fails with ILLEGAL_REQUEST
-    // 2nd ioctl: READ DISC INFORMATION succeeds, discStatus = COMPLETE
-    // 3rd ioctl: GetCdTotalCapacity -> SendScsiCmd fails
-    // 4th ioctl: GetDvdTotalCapacity -> GetDvdConfiguration -> SendScsiCmd also fails
+    // 2nd ioctl: GET CONFIGURATION returns non-overwrite profile (DVD-R)
+    // 3rd ioctl: READ DISC INFORMATION succeeds, discStatus = COMPLETE
+    // 4th ioctl: GetCdTotalCapacity -> SendScsiCmd fails
+    // 5th ioctl: GetDvdTotalCapacity -> GetDvdConfiguration -> SendScsiCmd also fails
     EXPECT_CALL(*diskFuncMock_, ioctl(_, SG_IO, _))
         .WillOnce([](int, int, void* arg) {
             auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
@@ -941,6 +962,15 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_IllegalRequest_Finaliz
             ioHdr->sb_len_wr = SENSE_BUFF_LEN;
             if (ioHdr->sbp != nullptr) {
                 ioHdr->sbp[SCSI_SENSE_KEY_OFFSET] = SCSI_SENSE_KEY_ILLEGAL_REQUEST;
+            }
+            return 0;
+        })
+        .WillOnce([](int, int, void* arg) {
+            auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
+            ioHdr->info = SG_INFO_OK;
+            if (ioHdr->dxferp != nullptr) {
+                auto* buf = static_cast<uint8_t*>(ioHdr->dxferp);
+                buf[6] = 0x00; buf[7] = 0x11;
             }
             return 0;
         })
@@ -973,7 +1003,8 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_Finalized_WithTotalSiz
     int64_t cdUsedCapacity = 0;
 
     // 1st ioctl: READ TRACK INFORMATION fails with ILLEGAL_REQUEST
-    // 2nd ioctl: READ DISC INFORMATION succeeds, discStatus = COMPLETE
+    // 2nd ioctl: GET CONFIGURATION returns non-overwrite profile (DVD-R)
+    // 3rd ioctl: READ DISC INFORMATION succeeds, discStatus = COMPLETE
     // totalSize > 0 -> skip GetCdTotalCapacity/GetDvdTotalCapacity -> usedCapacity = totalSize
     EXPECT_CALL(*diskFuncMock_, ioctl(_, SG_IO, _))
         .WillOnce([](int, int, void* arg) {
@@ -982,6 +1013,15 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_Finalized_WithTotalSiz
             ioHdr->sb_len_wr = SENSE_BUFF_LEN;
             if (ioHdr->sbp != nullptr) {
                 ioHdr->sbp[SCSI_SENSE_KEY_OFFSET] = SCSI_SENSE_KEY_ILLEGAL_REQUEST;
+            }
+            return 0;
+        })
+        .WillOnce([](int, int, void* arg) {
+            auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
+            ioHdr->info = SG_INFO_OK;
+            if (ioHdr->dxferp != nullptr) {
+                auto* buf = static_cast<uint8_t*>(ioHdr->dxferp);
+                buf[6] = 0x00; buf[7] = 0x11;
             }
             return 0;
         })
@@ -1019,6 +1059,15 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_IllegalRequest_Finaliz
             ioHdr->sb_len_wr = SENSE_BUFF_LEN;
             if (ioHdr->sbp != nullptr) {
                 ioHdr->sbp[SCSI_SENSE_KEY_OFFSET] = SCSI_SENSE_KEY_ILLEGAL_REQUEST;
+            }
+            return 0;
+        })
+        .WillOnce([](int, int, void* arg) {
+            auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
+            ioHdr->info = SG_INFO_OK;
+            if (ioHdr->dxferp != nullptr) {
+                auto* buf = static_cast<uint8_t*>(ioHdr->dxferp);
+                buf[6] = 0x00; buf[7] = 0x11;
             }
             return 0;
         })
@@ -1075,9 +1124,10 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_IllegalRequest_Finaliz
     int64_t cdUsedCapacity = 0;
 
     // 1st ioctl: READ TRACK INFORMATION fails with ILLEGAL_REQUEST
-    // 2nd ioctl: READ DISC INFORMATION succeeds, discStatus = COMPLETE
-    // 3rd ioctl: GetCdTotalCapacity first SendScsiCmd (read ATIP length) succeeds
-    // 4th ioctl: GetCdTotalCapacity second SendScsiCmd (read ATIP data) succeeds
+    // 2nd ioctl: GET CONFIGURATION returns non-overwrite profile (DVD-R)
+    // 3rd ioctl: READ DISC INFORMATION succeeds, discStatus = COMPLETE
+    // 4th ioctl: GetCdTotalCapacity first SendScsiCmd (read ATIP length) succeeds
+    // 5th ioctl: GetCdTotalCapacity second SendScsiCmd (read ATIP data) succeeds
     EXPECT_CALL(*diskFuncMock_, ioctl(_, SG_IO, _))
         .WillOnce([](int, int, void* arg) {
             auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
@@ -1085,6 +1135,15 @@ HWTEST_F(DiskUtilsTest, DiskUtilsTest_GetDiscUsedCapacity_IllegalRequest_Finaliz
             ioHdr->sb_len_wr = SENSE_BUFF_LEN;
             if (ioHdr->sbp != nullptr) {
                 ioHdr->sbp[SCSI_SENSE_KEY_OFFSET] = SCSI_SENSE_KEY_ILLEGAL_REQUEST;
+            }
+            return 0;
+        })
+        .WillOnce([](int, int, void* arg) {
+            auto* ioHdr = static_cast<sg_io_hdr_t*>(arg);
+            ioHdr->info = SG_INFO_OK;
+            if (ioHdr->dxferp != nullptr) {
+                auto* buf = static_cast<uint8_t*>(ioHdr->dxferp);
+                buf[6] = 0x00; buf[7] = 0x11;
             }
             return 0;
         })
