@@ -184,7 +184,7 @@ bool ContainsInvalidChars(const std::string &filePath)
     return IFileUtilMoc::fileUtilMoc->ContainsInvalidChars(filePath);
 }
 
-bool GetAnonyString(const std::string &value)
+std::string GetAnonyString(const std::string &value)
 {
     return IFileUtilMoc::fileUtilMoc->GetAnonyString(value);
 }
