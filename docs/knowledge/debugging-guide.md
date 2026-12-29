@@ -79,6 +79,7 @@ dlopen 失败场景：进程不崩溃、磁盘接口返回 `E_NOT_SUPPORT`、1s 
 - HiSysEvent：`domain: FILEMANAGEMENT`，故障事件 `FILE_STORAGE_MANAGER_FAULT`（CRITICAL），行为事件 `FILE_STORAGE_BEHAVIOR_EVENTS`，统计 `FILE_STORAGE_MANAGER_STATISTIC`。查询：`hisysevent -l` 并过滤 `FILEMANAGEMENT`。关键参数：`FUNC`、`ERROR_CODE`、`USER_ID`、`BIZ_SCENE`。
 - StorageRadar 快照：`cat /data/service/el1/public/storage_daemon/radar/StorageStatisticFile.json`（`StorageRadar::Report*` 同时驱动此文件与 HiSysEvent）。
 - DFX 上报：`StorageDfxReporter`（`services/storage_manager/dfx_report/`）运行 `hap_sa_stats_task`/`storage_scan_task` 线程，发 HAP/SA 存储状态与目录扫描 radar；相关日志含 `StorageDfxReporter`/`StartReportDirStatus`/`Scan thread`。
+- 维测约束（何时打点/审计/上报耗时/打 errno）见 `dfx-observability.md`。
 
 ## 常用诊断命令
 
