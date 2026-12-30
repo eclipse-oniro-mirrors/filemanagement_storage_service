@@ -39,6 +39,7 @@ struct SgIoResult {
     int ioctlRet = 0;          // ioctl 返回值（<0 表示失败）
     bool infoOk = true;        // true => SG_INFO_OK
     std::vector<uint8_t> data; // 写入 dxferp 的数据（可空）
+    std::vector<uint8_t> sense; // 写入 sbp 的 sense 数据（可空）
 };
 
 constexpr size_t MOCK_RESP_BUF_LEN = 32;
@@ -120,6 +121,27 @@ bool IsMockDevicePath(const char *path)
 }
 
 FILE *g_fakeFile = reinterpret_cast<FILE *>(0x1);
+
+void FillSgIoHdr(sg_io_hdr_t *hdr, const SgIoResult &res)
+{
+    if (hdr == nullptr) {
+        return;
+    }
+    if (hdr->dxferp != nullptr && !res.data.empty()) {
+        size_t n = std::min(static_cast<size_t>(hdr->dxfer_len), res.data.size());
+        (void)memcpy_s(hdr->dxferp, hdr->dxfer_len, res.data.data(), n);
+    }
+    hdr->info = res.infoOk ? 0U : static_cast<unsigned int>(SG_INFO_CHECK);
+    hdr->sb_len_wr = 0;
+    if (hdr->sbp == nullptr || res.sense.empty()) {
+        return;
+    }
+    size_t n = std::min(static_cast<size_t>(hdr->mx_sb_len), res.sense.size());
+    if (memcpy_s(hdr->sbp, hdr->mx_sb_len, res.sense.data(), n) != 0) {
+        return;
+    }
+    hdr->sb_len_wr = static_cast<unsigned char>(n);
+}
 } // namespace
 
 extern "C" char *__real_realpath(const char *path, char *resolved);
@@ -143,12 +165,7 @@ extern "C" int __wrap_ioctl(int fd, unsigned long request, ...)
         sg_io_hdr_t *hdr = va_arg(ap, sg_io_hdr_t *);
         va_end(ap);
         if (hdr != nullptr) {
-            if (hdr->dxferp != nullptr && !res.data.empty()) {
-                size_t n = std::min(static_cast<size_t>(hdr->dxfer_len), res.data.size());
-                std::memcpy(hdr->dxferp, res.data.data(), n);
-            }
-            hdr->info = res.infoOk ? 0U : static_cast<unsigned int>(SG_INFO_CHECK);
-            hdr->sb_len_wr = 0;
+            FillSgIoHdr(hdr, res);
         }
         return 0;
     }
@@ -437,6 +454,13 @@ std::vector<uint8_t> MakeDiscStatusResp(uint8_t discStatus)
     return d;
 }
 
+std::vector<uint8_t> MakeSenseResp(uint8_t senseKey)
+{
+    std::vector<uint8_t> sense(SENSE_BUFF_LEN, 0);
+    sense[SCSI_SENSE_KEY_OFFSET] = senseKey;
+    return sense;
+}
+
 HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_Rom, TestSize.Level1)
 {
     EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "CD-ROM"), 2);
@@ -488,6 +512,81 @@ HWTEST_F(DiskCommonUtilsTest, GetDiscCloseStatusByType_ReadDiscInfoFail, TestSiz
     g_sgScript.push_back(SgIoResult{4, true, {}});
     g_sgScript.push_back(SgIoResult{-1, true, {}});
     EXPECT_EQ(GetDiscCloseStatusByType("/dev/sr0", "CD-R"), 3);
+}
+
+/* ---------------- GetDiscUsedCapacity ---------------- */
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscUsedCapacity_InvisibleTrackSuccess, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{0, true, MakeTrackInfoResp(true, 100, 900)});
+    int64_t used = 0;
+    EXPECT_EQ(GetDiscUsedCapacity(3, 1000 * ODD_LOGICAL_SECTOR_SIZE, used), E_OK);
+    EXPECT_EQ(used, 100 * ODD_LOGICAL_SECTOR_SIZE);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscUsedCapacity_OtherSenseError, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{0, false, {}, MakeSenseResp(0x04)});
+    int64_t used = 0;
+    EXPECT_EQ(GetDiscUsedCapacity(3, 1000, used), E_ERR);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscUsedCapacity_OverwriteDvdPlusRwTrack1Success, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{0, false, {}, MakeSenseResp(SCSI_SENSE_KEY_ILLEGAL_REQUEST)});
+    g_sgScript.push_back(SgIoResult{0, true, MakeConfigResp(DVD_PROFILE_DVD_PLUS_RW, {})});
+    g_sgScript.push_back(SgIoResult{0, true, MakeTrackInfoResp(true, 100, 900)});
+    int64_t used = 0;
+    EXPECT_EQ(GetDiscUsedCapacity(3, 1000 * ODD_LOGICAL_SECTOR_SIZE, used), E_OK);
+    EXPECT_EQ(used, 100 * ODD_LOGICAL_SECTOR_SIZE);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscUsedCapacity_OverwriteDvdRwRoTrack1Success, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{0, false, {}, MakeSenseResp(SCSI_SENSE_KEY_ILLEGAL_REQUEST)});
+    g_sgScript.push_back(SgIoResult{0, true, MakeConfigResp(DVD_PROFILE_DVD_RW_RO, {})});
+    g_sgScript.push_back(SgIoResult{0, true, MakeTrackInfoResp(true, 50, 950)});
+    int64_t used = 0;
+    EXPECT_EQ(GetDiscUsedCapacity(3, 1000 * ODD_LOGICAL_SECTOR_SIZE, used), E_OK);
+    EXPECT_EQ(used, 50 * ODD_LOGICAL_SECTOR_SIZE);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscUsedCapacity_OverwriteDvdPlusRwDlTrack1Success, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{0, false, {}, MakeSenseResp(SCSI_SENSE_KEY_ILLEGAL_REQUEST)});
+    g_sgScript.push_back(SgIoResult{0, true, MakeConfigResp(DVD_PROFILE_DVD_PLUS_RW_DL, {})});
+    g_sgScript.push_back(SgIoResult{0, true, MakeTrackInfoResp(true, 20, 980)});
+    int64_t used = 0;
+    EXPECT_EQ(GetDiscUsedCapacity(3, 1000 * ODD_LOGICAL_SECTOR_SIZE, used), E_OK);
+    EXPECT_EQ(used, 20 * ODD_LOGICAL_SECTOR_SIZE);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscUsedCapacity_OverwriteTrack1Failed, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{0, false, {}, MakeSenseResp(SCSI_SENSE_KEY_ILLEGAL_REQUEST)});
+    g_sgScript.push_back(SgIoResult{0, true, MakeConfigResp(DVD_PROFILE_DVD_PLUS_RW, {})});
+    g_sgScript.push_back(SgIoResult{-1, true, {}});
+    int64_t used = 0;
+    EXPECT_EQ(GetDiscUsedCapacity(3, 1000, used), E_ERR);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscUsedCapacity_ConfigFailFinalized, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{0, false, {}, MakeSenseResp(SCSI_SENSE_KEY_ILLEGAL_REQUEST)});
+    g_sgScript.push_back(SgIoResult{-1, true, {}});
+    g_sgScript.push_back(SgIoResult{0, true, MakeDiscStatusResp(2)});
+    int64_t used = 0;
+    EXPECT_EQ(GetDiscUsedCapacity(3, 4096, used), E_OK);
+    EXPECT_EQ(used, 4096);
+}
+
+HWTEST_F(DiskCommonUtilsTest, GetDiscUsedCapacity_NonOverwriteNotFinalized, TestSize.Level1)
+{
+    g_sgScript.push_back(SgIoResult{0, false, {}, MakeSenseResp(SCSI_SENSE_KEY_ILLEGAL_REQUEST)});
+    g_sgScript.push_back(SgIoResult{0, true, MakeConfigResp(0x0011, {})});
+    g_sgScript.push_back(SgIoResult{0, true, MakeDiscStatusResp(1)});
+    int64_t used = 0;
+    EXPECT_EQ(GetDiscUsedCapacity(3, 4096, used), E_ERR);
 }
 
 } // namespace StorageDaemon

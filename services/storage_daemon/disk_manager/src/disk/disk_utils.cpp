@@ -67,6 +67,8 @@ constexpr int32_t CDB_ALLOCATION_LENGTH_HIGH = 7;
 constexpr int32_t CDB_ALLOCATION_LENGTH_LOW = 8;
 constexpr int32_t READ_DISC_INFO_OPCODE = 0x51;
 constexpr uint8_t DISC_STATUS_RESTRICTED_OVERWRITE = 3;
+constexpr uint8_t DISC_STATUS_COMPLETE = 2;
+constexpr int32_t E_INCREMENTAL_BURN_NOT_SUPPORTED = 13601833;
 constexpr uint8_t GET_CAPACITY_CMD_BUF_LEN = 16;
 constexpr uint8_t GET_CAPACITY_DATA_BUF_LEN = 48;
 constexpr uint8_t GET_DVD_USED_CAPACITY_CMD_LEN = 10;
@@ -712,7 +714,7 @@ static bool IsDiscSealCapable(const std::string &diskPath)
     }
     bool isDiskEmpty = IsCDBlank(diskPath);
     std::string diskType = GetCDType(diskPath);
-    LOGI("IsDiscSealCapable: diskType=%{public}s, isDiskEmpty=%{public}d", diskType.c_str(), isDiskEmpty);
+    LOGW("IsDiscSealCapable: diskType=%{public}s, isDiskEmpty=%{public}d", diskType.c_str(), isDiskEmpty);
     for (const auto &entry : SEAL_CAPABLE_TABLE) {
         if (diskType != entry.discType) {
             continue;
@@ -729,6 +731,9 @@ static bool IsDiscSealCapable(const std::string &diskPath)
                 return false;
             }
             uint8_t discStatus = buf[DISC_STATUS_BYTE_INDEX] & DISC_STATUS_MASK;
+            LOGW("IsDiscSealCapable: DVD-RW mode=%{public}s, discStatus=%{public}u",
+                discStatus == DISC_STATUS_RESTRICTED_OVERWRITE ? "restricted overwrite" : "sequential",
+                discStatus);
             if (discStatus == DISC_STATUS_RESTRICTED_OVERWRITE) {
                 LOGW("IsDiscSealCapable: restricted overwrite not support seal, diskType=%{public}s",
                     diskType.c_str());
@@ -869,20 +874,59 @@ bool DiskUtils::IsUdfVersionSupported(const std::string &udfRev)
     return major == UDF_SUPPORTED_MAJOR_VERSION && minor <= UDF_SUPPORTED_MAX_MINOR_VERSION;
 }
 
+static bool IsIncrementalDiscType(const std::string &diskType)
+{
+    return diskType == "CD-R" || diskType == "CD-RW" || diskType == "DVD-R" || diskType == "DVD+R" ||
+           diskType == "DVD-RW";
+}
+
+static bool IsDiscSealed(const std::string &diskPath)
+{
+    LOGI("IsDiscSealed: >>> ENTER <<< diskPath=%{public}s", diskPath.c_str());
+    bool isExistCD = false;
+    int existRet = IsExistCD(diskPath, isExistCD);
+    if (existRet != E_OK || !isExistCD) {
+        LOGW("IsDiscSealed: disc not exist, ret=%{public}d, isExistCD=%{public}d", existRet, isExistCD);
+        return false;
+    }
+    std::string diskType = GetCDType(diskPath);
+    if (!IsIncrementalDiscType(diskType)) {
+        LOGW("IsDiscSealed: discType=%{public}s does not support incremental burn, skip sealed check",
+            diskType.c_str());
+        return false;
+    }
+    uint8_t buf[MAX_BUF] = {0};
+    if (ReadDiscInfo(diskPath, READ_DISC_INFO_OPCODE, buf, sizeof(buf)) != E_OK) {
+        LOGW("IsDiscSealed: ReadDiscInfo failed, treat as not sealed");
+        return false;
+    }
+    uint8_t discStatus = buf[DISC_STATUS_BYTE_INDEX] & DISC_STATUS_MASK;
+    if (discStatus == DISC_STATUS_RESTRICTED_OVERWRITE) {
+        LOGW("IsDiscSealed: DVD-RW restricted overwrite mode does not support seal, treat as not sealed");
+        return false;
+    }
+    bool sealed = (discStatus == DISC_STATUS_COMPLETE);
+    LOGI("IsDiscSealed: <<< EXIT SUCCESS <<< diskType=%{public}s, discStatus=%{public}d, sealed=%{public}d",
+        diskType.c_str(), discStatus, sealed);
+    return sealed;
+}
+
 int32_t DiskUtils::CheckBurnSealAndSpace(const std::string &devPath, const BurnOptions &burnOptions,
     const std::vector<std::string> &burnFileList)
 {
-    LOGI("CheckBurnSealAndSpace devPath=%{public}s", devPath.c_str());
+    if (IsDiscSealed(devPath)) {
+        LOGE("disc is sealed, incremental burn not supported.");
+        return E_INCREMENTAL_BURN_NOT_SUPPORTED;
+    }
     if (burnOptions.isCloseDisc && !IsDiscSealCapable(devPath)) {
-        LOGE("CheckBurnSealAndSpace: seal disc not supported, devPath=%{public}s", devPath.c_str());
+        LOGE("seal disc not supported, devPath=%{public}s", devPath.c_str());
         return E_DISC_CLOSE_NOT_SUPPORTED;
     }
     if (burnOptions.fsType == "udf") {
         std::string udfPath = burnOptions.isIsoImage ? burnOptions.burnPath : devPath;
         std::string udfRev = GetUdfRev(udfPath);
         if (!udfRev.empty() && !IsUdfVersionSupported(udfRev)) {
-            LOGE("CheckBurnSealAndSpace: unsupported udf version=%{public}s, path=%{public}s",
-                udfRev.c_str(), udfPath.c_str());
+            LOGE("unsupported udf version=%{public}s, path=%{public}s", udfRev.c_str(), udfPath.c_str());
             return E_NOT_SUPPORT;
         }
     }
@@ -900,7 +944,7 @@ int32_t DiskUtils::CheckBurnSealAndSpace(const std::string &devPath, const BurnO
         }
         burnFileSize += st.st_size;
         if (burnOptions.fsType == "iso9660" && st.st_size > ISO9660_MAX_FILE_SIZE) {
-            LOGE("CheckBurnSealAndSpace: ISO9660 file too large, file=%{public}s size=%{public}" PRId64,
+            LOGE("ISO9660 file too large, file=%{public}s size=%{public}" PRId64,
                 file.c_str(), static_cast<int64_t>(st.st_size));
             return E_FILE_TOO_LARGE;
         }
@@ -909,12 +953,11 @@ int32_t DiskUtils::CheckBurnSealAndSpace(const std::string &devPath, const BurnO
     int64_t discFreeSize = 0;
     int32_t ret = GetCapacity(devPath, discTotalSize, discFreeSize);
     if (ret != E_OK) {
-        LOGW("CheckBurnSealAndSpace: GetCapacity failed, skip space check");
+        LOGW("GetCapacity failed, skip space check");
         return E_OK;
     }
     if (burnFileSize > discFreeSize) {
-        LOGE("CheckBurnSealAndSpace: insufficient space, burnSize=%{public}" PRId64 " freeSize=%{public}" PRId64,
-            burnFileSize, discFreeSize);
+        LOGE("insufficient space, burnSize=%{public}" PRId64 " freeSize=%{public}" PRId64, burnFileSize, discFreeSize);
         return E_BURN_NOSPC;
     }
     return E_OK;
@@ -1197,7 +1240,7 @@ static int32_t GetLatestProgressFromFile(const char* filePath, int32_t &progress
 
 int32_t DiskUtils::GetVolumeOpProcess(const std::string &volId, int32_t &progressPct)
 {
-    LOGI("GetVolumeOpProcess: >>> ENTER <<< volId=%{public}s", volId.c_str());
+    LOGD("GetVolumeOpProcess: >>> ENTER <<< volId=%{public}s", volId.c_str());
     int32_t err = 0;
 
     std::string filePath;
@@ -1211,7 +1254,7 @@ int32_t DiskUtils::GetVolumeOpProcess(const std::string &volId, int32_t &progres
             filePath.c_str());
         return E_PARAMS_INVALID;
     }
-    LOGI("GetVolumeOpProcess filePath = %{public}s", filePath.c_str());
+    LOGD("GetVolumeOpProcess filePath = %{public}s", filePath.c_str());
 
     err = GetLatestProgressFromFile(filePath.c_str(), progressPct);
     if (err != E_OK) {
@@ -1219,7 +1262,7 @@ int32_t DiskUtils::GetVolumeOpProcess(const std::string &volId, int32_t &progres
             volId.c_str());
         return err;
     }
-    LOGI("GetVolumeOpProcess:<<< EXIT SUCCESS <<< volId=%{public}s, progressPct=%{public}d",
+    LOGD("GetVolumeOpProcess:<<< EXIT SUCCESS <<< volId=%{public}s, progressPct=%{public}d",
         volId.c_str(), progressPct);
     return err;
 }
