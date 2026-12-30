@@ -116,6 +116,8 @@ prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 StorageDaemonProviderTes
 
 敏感信息禁止打印：不可在日志中出现密码、密钥数据、token 内容。只打印长度或状态。
 
+维测硬性约束（详见 `docs/knowledge/dfx-observability.md`）：HUKS/FBE 接口调用除错误日志外必须打耗时并上报大数据（参考 `InstallEL5KeyToKernel`/`HuksHalTripleStage`）；关键接口开始/结束须上报审计日志（`HiAudit::WriteStart`/`WriteEnd`，如 `StorageDaemonProvider` 各方法）；失败未处理错误码的路径与外部接口（HUKS/FBEX/IAM/os_account/tee_client/el5_file_key_manager/bundle_mgr/MTP 等）调用失败必须大数据打点；文件内核接口（open/read/write/ioctl 等）失败必须打印 errno。
+
 ### 编码约束
 
 | 约束项 | 限制 |
@@ -140,6 +142,7 @@ prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 StorageDaemonProviderTes
 | 测试覆盖要求、Mock 选择、Fuzz | `docs/knowledge/testing-guide.md` |
 | 时序跳步、状态跳转、锁屏访问、跨用户、IPC 死锁 | `docs/knowledge/constraints-and-traps.md` |
 | 日志查看、SA 状态检查、问题定位 | `docs/knowledge/debugging-guide.md` |
+| 维测（大数据打点、审计日志、耗时上报、看门狗、计数统计、errno 打印） | `docs/knowledge/dfx-observability.md` |
 | 编译宏差异、HUKS/OsAccount 不可用 | `docs/knowledge/external-dependencies.md` |
 
 ### 路径 → 文档
@@ -151,11 +154,12 @@ prebuilts/build-tools/linux-x86/bin/ninja -C out/rk3568 StorageDaemonProviderTes
 | `services/storage_manager/ipc/` | `docs/knowledge/ipc-interface-guide.md` |
 | `services/storage_space_manager/`、配额/监控 | `docs/knowledge/storage-quota-monitoring.md` |
 | `services/storage_daemon/disk/`、卷状态 | `docs/knowledge/disk-volume-lifecycle.md` |
+| `services/storage_daemon/utils/`（storage_radar/hi_audit/storage_xcollie）、`services/storage_manager/dfx_report/`、新增/改动打点 | `docs/knowledge/dfx-observability.md` |
 | `interfaces/kits/{js,taihe,cj}/`、`services/storage_manager/{kits_impl,cj_impl}/` | 本文件「错误码范围」「项目约束·`JsErrCode` 双枚举约束」；`interfaces/innerkits/storage_manager/native/storage_service_errno.h` |
 
 ### 词汇 → 文档
 
-`need_restore`、`EL5_KEY`、`ActiveUserKeyAndPrepare`、`-ENOENT`、`NotifyUeceActivation` → `crypto-key-management.md`；`EJECTING`、`MOUNTED→REMOVED` → `disk-volume-lifecycle.md` + `enums-and-state-machine.md`；`ForceRemoveDirectory`、`RmDirRecurse` → `constraints-and-traps.md`；`PrepareAddUser→CompleteAddUser→ActiveUserKey→PrepareStartUser` → `user-directory-lifecycle.md`；`JsErrCode`、`E_IPCSS`、`E_SUPPORTEDFS`、JS/CJ/Taihe 错误码映射 → 本文件「项目约束·`JsErrCode` 双枚举约束」+ `storage_service_errno.h`（`JsErrCode` 隐式自增，禁中间插入）；`CDC_STORAGE`、`RunWithIoTimeout`、`*Timed` → `disk-volume-lifecycle.md` + `constraints-and-traps.md`。
+`need_restore`、`EL5_KEY`、`ActiveUserKeyAndPrepare`、`-ENOENT`、`NotifyUeceActivation` → `crypto-key-management.md`；`EJECTING`、`MOUNTED→REMOVED` → `disk-volume-lifecycle.md` + `enums-and-state-machine.md`；`ForceRemoveDirectory`、`RmDirRecurse` → `constraints-and-traps.md`；`PrepareAddUser→CompleteAddUser→ActiveUserKey→PrepareStartUser` → `user-directory-lifecycle.md`；`JsErrCode`、`E_IPCSS`、`E_SUPPORTEDFS`、JS/CJ/Taihe 错误码映射 → 本文件「项目约束·`JsErrCode` 双枚举约束」+ `storage_service_errno.h`（`JsErrCode` 隐式自增，禁中间插入）；`CDC_STORAGE`、`RunWithIoTimeout`、`*Timed` → `disk-volume-lifecycle.md` + `constraints-and-traps.md`；`ReportDuration`、`SD_DURATION`、`HiAudit`、`WriteStart`/`WriteEnd`、`RADAR_REPORT`、`StorageXCollie`、`ReportFbexResult`/`ReportHuksResult`/`ReportIamResult` 等打点函数 → `dfx-observability.md`。
 
 ## 项目约束
 
