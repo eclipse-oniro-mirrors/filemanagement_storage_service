@@ -67,14 +67,6 @@ std::string GetBlkidDataByCmd(std::vector<std::string> &cmd)
     return IDiskUtilMoc::diskUtilMoc->GetBlkidDataByCmd(cmd);
 }
 
-std::string GetAnonyString(const std::string &value)
-{
-    if (IDiskUtilMoc::diskUtilMoc == nullptr) {
-        return " ";
-    }
-    return IDiskUtilMoc::diskUtilMoc->GetAnonyString(value);
-}
-
 std::string GetCDType(const std::string &diskPath)
 {
     if (IDiskUtilMoc::diskUtilMoc == nullptr) {

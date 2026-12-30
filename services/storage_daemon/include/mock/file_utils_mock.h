@@ -55,6 +55,7 @@ public:
     virtual bool IsFilePathInvalid(const std::string &filePath) = 0;
     virtual bool WriteFileSync(const char *path, const uint8_t *data, size_t size, std::string &errMsg) = 0;
     virtual bool ContainsInvalidChars(const std::string &filePath) = 0;
+    virtual std::string GetAnonyString(const std::string &value) = 0;
 public:
     static inline std::shared_ptr<IFileUtilMoc> fileUtilMoc = nullptr;
 };
@@ -90,6 +91,7 @@ public:
     MOCK_METHOD1(IsFilePathInvalid, bool(const std::string &filePath));
     MOCK_METHOD4(WriteFileSync, bool(const char *path, const uint8_t *data, size_t size, std::string &errMsg));
     MOCK_METHOD1(ContainsInvalidChars, bool(const std::string &filePath));
+    MOCK_METHOD1(GetAnonyString, std::string(const std::string &value));
 };
 }
 }

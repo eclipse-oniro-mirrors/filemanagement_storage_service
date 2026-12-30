@@ -15,6 +15,7 @@
 
 #include "file_utils_mock.h"
 
+#include "disk_utils_mock.h"
 #include "storage_service_errno.h"
 
 using namespace std;
@@ -182,6 +183,17 @@ void CheckAndReportOverLoop(const std::string &funcName, uint32_t &loopCount, ui
 bool ContainsInvalidChars(const std::string &filePath)
 {
     return IFileUtilMoc::fileUtilMoc->ContainsInvalidChars(filePath);
+}
+
+std::string GetAnonyString(const std::string &value)
+{
+    if (IDiskUtilMoc::diskUtilMoc != nullptr) {
+        return IDiskUtilMoc::diskUtilMoc->GetAnonyString(value);
+    }
+    if (IFileUtilMoc::fileUtilMoc != nullptr) {
+        return IFileUtilMoc::fileUtilMoc->GetAnonyString(value);
+    }
+    return " ";
 }
 } // namespace StorageDaemon
 } // namespace OHOS
