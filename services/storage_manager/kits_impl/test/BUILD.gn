@@ -1,0 +1,131 @@
+# Copyright (C) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/test.gni")
+import("//foundation/filemanagement/storage_service/storage_service_aafwk.gni")
+
+# Compile the real kits_impl storage_manager_connect.cpp. DISK_MANAGER is intentionally
+# not defined so volume-size methods deterministically return E_NOT_SUPPORT.
+ohos_unittest("storage_manager_connect_test") {
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    integer_overflow = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+    blocklist = "${storage_service_path}/cfi_blocklist.txt"
+  }
+  module_out_path = "storage_service/storage_service/storage_manager"
+
+  sources = [
+    "${storage_manager_path}/kits_impl/src/storage_manager_connect.cpp",
+    "storage_manager_connect_test.cpp",
+  ]
+
+  include_dirs = [
+    "${storage_service_path}/interfaces/kits/js/storage_manager/include",
+    "${storage_interface_path}/innerkits/storage_manager/native",
+    "${storage_service_common_path}/include",
+    "${storage_daemon_path}/include",
+    "${storage_manager_path}/include",
+    "${storage_service_path}/utils/include",
+  ]
+
+  defines = [
+    "STORAGE_LOG_TAG = \"StorageManager\"",
+    "LOG_DOMAIN = 0xD004300",
+    "private = public",
+  ]
+
+  deps = [
+    "${storage_interface_path}/innerkits/storage_manager/native:storage_manager_sa_proxy",
+  ]
+
+  external_deps = [
+    "access_token:libaccesstoken_sdk",
+    "access_token:libnativetoken_shared",
+    "access_token:libtoken_setproc",
+    "c_utils:utils",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "samgr:samgr_proxy",
+  ]
+}
+
+# Branch target for SA-connection failure paths. A link-time stub makes
+# SystemAbilityManagerClient::GetSystemAbilityManager() return nullptr, so Connect(),
+# every forwarding method of the kit/CJ clients and the bundle manager connector take
+# their failure branches deterministically. Cannot be merged with
+# storage_manager_connect_test, whose stub-free binary needs a live samgr.
+ohos_unittest("storage_manager_connect_branch_test") {
+  branch_protector_ret = "pac_ret"
+  sanitize = {
+    integer_overflow = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+    blocklist = "${storage_service_path}/cfi_blocklist.txt"
+  }
+  module_out_path = "storage_service/storage_service/storage_manager"
+
+  sources = [
+    "${storage_manager_path}/cj_impl/src/storage_manager_impl.cpp",
+    "${storage_manager_path}/kits_impl/src/storage_manager_connect.cpp",
+    "${storage_manager_path}/storage/src/bundle_manager_connector.cpp",
+    "storage_manager_connect_branch_test.cpp",
+  ]
+
+  include_dirs = [
+    "${storage_service_path}/interfaces/kits/js/storage_manager/include",
+    "${storage_service_path}/interfaces/kits/cj/storage_manager/include",
+    "${storage_interface_path}/innerkits/storage_manager/native",
+    "${storage_service_common_path}/include",
+    "${storage_daemon_path}/include",
+    "${storage_manager_path}/include",
+    "${storage_manager_path}/include/storage",
+    "${storage_service_path}/utils/include",
+    "${storage_manager_path}/include/utils/",
+  ]
+
+  defines = [
+    "STORAGE_LOG_TAG = \"StorageManager\"",
+    "LOG_DOMAIN = 0xD004300",
+    "private = public",
+  ]
+
+  deps = [
+    "${storage_interface_path}/innerkits/storage_manager/native:storage_manager_sa_proxy",
+  ]
+
+  external_deps = [
+    "access_token:libaccesstoken_sdk",
+    "bundle_framework:appexecfwk_base",
+    "bundle_framework:appexecfwk_core",
+    "c_utils:utils",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "samgr:samgr_proxy",
+  ]
+}
+
+group("storage_manager_kits_test") {
+  testonly = true
+  deps = [
+    ":storage_manager_connect_test",
+    ":storage_manager_connect_branch_test",
+  ]
+}
